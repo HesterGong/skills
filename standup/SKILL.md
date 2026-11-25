@@ -21,7 +21,8 @@ Pick from the argument or the time of day:
    - this session's own work, if any;
    - `git log --since=midnight --author=hestergong` in each repo under `/home/hestergong/Desktop/repos` that has commits today, plus `git status --short` for uncommitted work worth mentioning;
    - `gh pr list --author @me --state all --limit 20` in those repos for PRs opened, updated or merged today, and `gh pr view` comments the user posted;
-   - the previous standup file's "Today" list, to mark items done, moved or dropped.
+   - the previous standup file's "Today" list, to mark items done, moved or dropped;
+   - Jira (see **Jira** below): the user's tickets updated today, and the status of every ticket a commit, branch or PR above names.
 3. Add a one-sentence outcome per stream under **Done**, and the facts under **Reference**. Facts with ids: PR numbers, commit SHAs, environments, policy or group ids, UTC times for incidents. Note failures with their cause when known, and say "cause unknown" otherwise.
 4. Fill **Today** with what the user said they will do next; ask in one line if nothing was said.
 5. Fill **Follow-ups / asks** with items that need someone else, each with who and why.
@@ -30,9 +31,24 @@ Pick from the argument or the time of day:
 ## prep
 
 1. Read the file for today's standup date. If there is none, run `record` for yesterday's work first.
-2. Fold in anything that finished since it was written: check the pending items against git, gh and any run logs the file names.
+2. Fold in anything that finished since it was written: check the pending items against git, gh, Jira and any run logs the file names.
 3. Return the spoken version in chat: three to six bullets, under a minute, in the order yesterday / today / blockers. No ids unless someone will need them; the file keeps those.
 4. Offer to update the file's "Today" list after standup.
+
+## Jira
+
+Read through the Atlassian connector (`mcp__claude_ai_Atlassian_MCP__*`, site `foxquilt.atlassian.net`). It is connected read-only: never try to transition, comment on or edit a ticket.
+
+- Today's tickets: `searchJiraIssuesUsingJql` with `assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC`, fields `summary`, `status`.
+- A ticket named in a commit, branch or PR: `getJiraIssue` for its status.
+- Open work for **Today**, when the user has not said what is next: `assignee = currentUser() AND status in ("In Progress", "in PR", "Dev QA") ORDER BY updated DESC`.
+
+Use it this way:
+
+- Put each stream's ticket key and Jira status under **Reference**; the spoken sections name the work, not the key.
+- Where Jira and GitHub disagree (PR merged but the ticket still "in PR", work started on a "To Do" ticket), add a line under **Today** asking the user to move the ticket. The user moves it; the connector cannot.
+- A ticket updated today by someone else (a comment, a status change by QA) goes under **Follow-ups / asks** when it needs an answer.
+- Connector missing or refused: carry on without Jira and say so in one line.
 
 ## Commit and push (every run that changes a file)
 
