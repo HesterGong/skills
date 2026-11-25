@@ -16,6 +16,15 @@ Read `known-causes.md` in this folder and compare the input with each signature.
 - On a match, do not stop at the label: run that entry's quick check and report its result. A match with a failing check is not a match.
 - The entry's memory file (under `/home/hestergong/.claude/projects/-home-hestergong-Desktop-repos/memory/`) has the detail; read it before explaining the cause.
 
+### Entries for issues that are fixed
+
+The list holds only causes that can still occur on dev.
+
+- When the user says an issue is fixed, or the investigation finds the fix, check that the fix is deployed on dev (merged and released there, or for test code, committed). If it is, delete the entry. The memory file keeps the history.
+- Fixed but not yet on dev (merged and undeployed, or an uncommitted test fix): keep the entry and add `Status: fixed <date>, <PR or commit>, not yet on dev`. Delete it once it is.
+- A match on an entry with a Status line is a lead, not an answer: run the quick check before blaming it.
+- Before trusting an old entry, check it is still true when that is cheap (a `git grep` on master for the fix).
+
 ## 2. Investigate when nothing matches
 
 Work from evidence, cheapest first:

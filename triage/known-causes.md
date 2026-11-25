@@ -19,14 +19,6 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Class:** environment or product bug upstream of the test; never the test.
 - **Memory:** `reference_tnc_esign_version_chain.md`
 
-## "Cancel policy failed" toast in the admin portal
-
-- **Where:** cancellation wizard, agreement step, client-triggered cancellation with email signing.
-- **Cause:** the rating-quoting private-graphql function could not send email through SES. Fixed on dev by rating-quoting #1078 (2026-11-05); a recurrence means the grant is missing again or on another environment.
-- **Quick check:** the `AuditEvents` collection shows `rating-quoting.cancelPolicy` and nothing after it, and no "Policy Cancellation | Signature Required" email arrives.
-- **Class:** environment.
-- **Memory:** `reference_cancel_policy_failed_ses.md`
-
 ## Every spec fails at its first email wait
 
 - **Signature:** "T&C link email was not found after 20 tries", or no "Welcome to Foxden Payment Portal" email, across specs and environments at once.
@@ -92,7 +84,8 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 ## Installment test: invoice charged, test says not Paid
 
 - **Where:** foxden-e2e-testing-playwright, `installment-payment.spec.ts`.
-- **Cause:** the Stripe dashboard put a "Check your connection" heading ahead of the invoice's; the invoice was paid. Fixed in `StripeDashboardPage.chargeDraftInvoice` on 2026-11-25.
+- **Status:** fixed 2026-11-25 in `StripeDashboardPage.chargeDraftInvoice`, uncommitted on `hester-dev`.
+- **Cause:** the Stripe dashboard put a "Check your connection" heading ahead of the invoice's; the invoice was paid.
 - **Quick check:** the policy's `PolicyPaymentSchedule` has a new row created by `handleInstallmentPayment`.
 - **Class:** test code.
 
