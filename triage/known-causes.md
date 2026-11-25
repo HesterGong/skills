@@ -81,14 +81,6 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Class:** product bug (known).
 - **Memory:** `project_ecommerce_panel_substring.md`
 
-## Installment test: invoice charged, test says not Paid
-
-- **Where:** foxden-e2e-testing-playwright, `installment-payment.spec.ts`.
-- **Status:** fixed 2026-11-25 in `StripeDashboardPage.chargeDraftInvoice`, uncommitted on `hester-dev`.
-- **Cause:** the Stripe dashboard put a "Check your connection" heading ahead of the invoice's; the invoice was paid.
-- **Quick check:** the policy's `PolicyPaymentSchedule` has a new row created by `handleInstallmentPayment`.
-- **Class:** test code.
-
 ## Installment charged and booked, but no installment marked paid
 
 - **Cause:** the billing cycle was reset within 3 days of an installment that is already paid; the backend matches the invoice to that one and settles nothing (NCP-5620).
