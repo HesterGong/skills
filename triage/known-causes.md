@@ -7,7 +7,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 
 - **Where:** `completeApplication` on dev or stage.
 - **Cause:** the sanctions screening call failed. It uses only the contact's name and the company name, so it has nothing to do with profession or survey JSON changes. Usually transient on the provider's side.
-- **Quick check:** the `checkSanctions` query against the underwriting GraphQL endpoint; healthy returns `SANCTION_NOT_FOUND`.
+- **Quick check:** rerun the purchase once after a few minutes, and look in `ActionLog` for other `completeApplication` calls in the same window: when all of them fail, it is the provider. Do not use the public `checkSanctions` query as a smoke test: checked 2026-12-01 on dev and stage, it answers "Cannot return null for non-nullable field Query.checkSanctions" in 0.1 s without calling the provider (no resolver is registered for it), whether or not screening works.
 - **Class:** environment.
 - **Memory:** `reference_complyadvantage_error.md`
 
@@ -54,7 +54,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 ## Jest: "Instance Exited before being ready"
 
 - **Where:** foxcom-forms-backend and foxcom-payment-backend unit tests.
-- **Cause:** the in-memory Mongo version is not pinned.
+- **Cause:** the in-memory Mongo version is not pinned when Jest is started directly. `yarn test` and CI pin it (checked on `release-6.13.0`, 2026-12-01); `npx jest <files>` does not.
 - **Quick check:** `MONGOMS_VERSION=8.0.26 npx jest <files> --coverage=false`.
 - **Class:** test setup.
 - **Memory:** `reference_backend_jest_env.md`
@@ -85,5 +85,52 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 
 - **Cause:** the billing cycle was reset within 3 days of an installment that is already paid; the backend matches the invoice to that one and settles nothing (NCP-5620).
 - **Quick check:** the policy has a paid installment dated within 3 days of the charge.
+- **Still there in 6.13.0** (checked 2026-12-01): `selectInstallmentToSettle` picks the installment within 3 days of the invoice's period without looking at `isPaid`.
 - **Class:** test procedure. Use another policy, or wait.
 - **Memory:** `project_installment_e2e_automation.md`
+
+## DocuSign rejects one tab's link as expired (`ttl_expired`) when Terms is open in two tabs
+
+- **Where:** two opens of the Terms page for one application group, most often at the same instant. On stage with 6.13.0, 4 of 6 same-instant runs.
+- **Cause:** DocuSign accepts one of two links to the same envelope. Since NCP-6076 (payment-backend #2366) the rejected tab goes back to Terms, gets a new link and reaches payment.
+- **Quick check:** both tabs reach payment and both owner records are signed. A tab that lands on the quote page is the failure.
+- **Class:** not a bug when the tab recovers; product bug when it lands on the quote page.
+- **Source:** `release-tests` repo, `tnc/README.md` and `tnc/reports/2026-11-30-stage-6.13.0.md`
+
+## A broker spec fails at the broker portal login
+
+- **Where:** foxden-e2e-testing-playwright, any spec that uses the saved broker session (broker new business, endorsements, cancellations, ERP, renewal).
+- **Cause:** the saved session in `.auth/broker-<env>.json` has expired.
+- **Quick check:** `TEST_ENV=<env> yarn broker:auth` (a person signs in), then rerun.
+- **Class:** test setup.
+
+## Local: every purchase fails at payment, the backend rejects the Stripe webhook
+
+- **Signature:** signature verification errors on the webhook in the local payment backend's output; or no webhook arrives at all.
+- **Cause:** the local Stripe CLI listener is logged out, or it restarted with a new signing secret that the backend's local config does not have.
+- **Quick check:** `stripe listen` is running and signed in for the account (US or CA), and its signing secret matches the local override.
+- **Class:** test setup, local only.
+
+## GL add-coverage endorsement: the email attaches E&O documents
+
+- **Where:** `us-multi-lob-endorsement-gl-add-coverage.spec.ts`, the endorsement email.
+- **Cause:** a known product issue outside T&C signing.
+- **Quick check:** the signing itself completed (the job is `completed` and the owner is signed).
+- **Class:** product bug (known); not a signing failure.
+- **Source:** `release-tests` repo, `tnc/README.md`
+
+## Release 6.13.0: PDF comparison reports "POLICY NUMBER:" lines on GL form pages
+
+- **Where:** `tnc-compare-stage-release.spec.ts`, 6.13.0 documents against documents from before the release (28 of 154 on stage, 2026-11-30).
+- **Cause:** 6.13.0 prints "POLICY NUMBER:" on some GL form pages. Believed to be MET-525. Status: Eric asked on 2026-12-01 to confirm it is intended; not confirmed yet.
+- **Quick check:** the difference is only that line, on a GL form page; the T&C wording is the same.
+- **Class:** not caused by our change. Other patterns seen in the same comparison and not T&C wording: a Texas GL + E&O page break moved (8), Florida street address without its number (4, stored that way in the Cypress run's data). Drop this entry once the next release is the baseline.
+- **Source:** `release-tests` repo, `tnc/reports/2026-11-30-stage-6.13.0.md`
+
+## Release 6.13.0: a purchase spec fails at the first date field on the forms page
+
+- **Where:** any purchase or renewal spec on an environment with 6.13.0, run from test code older than the release.
+- **Cause:** 6.13.0 has a new date picker ("Choose date" button) and renamed dropdowns on the forms page.
+- **Quick check:** Playwright: `CustomerInfoPage.ts` and `canadaFlow.ts` on `hester-dev` handle both pickers. Cypress: the fix is e2e-testing #311 (MET-544); the branch under test must contain it.
+- **Class:** test code.
+

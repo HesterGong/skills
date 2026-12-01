@@ -25,6 +25,10 @@ The list holds only causes that can still occur on dev.
 - A match on an entry with a Status line is a lead, not an answer: run the quick check before blaming it.
 - Before trusting an old entry, check it is still true when that is cheap (a `git grep` on master for the fix).
 
+### A failure from a release test
+
+When the failing test is one of the release tests (the `release-tests` skill, or a run of a script in the [HesterGong/release-tests](https://github.com/HesterGong/release-tests) repo), read that stream's `README.md` in the repo's local clone before investigating: its "Things to know" section lists behaviour that looks like a failure and is expected. Treat a match there like a match in `known-causes.md`. The class and cause from this triage go into that run's report in `<stream>/reports/`.
+
 ## 2. Investigate when nothing matches
 
 Work from evidence, cheapest first:
@@ -35,7 +39,7 @@ Work from evidence, cheapest first:
 4. What changed: `git log` on the failing path in the service's repo, and the ticket if one is named (Jira through the Atlassian connector, read-only).
 5. Whether it reproduces: rerun once. A failure that passes on rerun is still reported, as intermittent, with what differed.
 
-Dev lambdas and their logs are not in the default AWS account, so prefer Mongo (`AuditEvents`), Mailtrap and the suite's own output over CloudWatch.
+Dev lambdas and their logs are not in the default AWS account, so prefer Mongo, Mailtrap and the suite's own output over CloudWatch. In Mongo, `AuditEvents` says what happened; `ActionLog` has one row per GraphQL action with `actionName`, `startTime` and `elapsedTime` in seconds, so use it for "was it slow" and "did it time out" (API Gateway cuts a call at 29 seconds).
 
 ## 3. Classify
 
