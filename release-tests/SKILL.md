@@ -1,16 +1,17 @@
 ---
 name: release-tests
-description: Hester's per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. Modes - list, <stream> (run only that one), all, record, status.
+description: Hester's per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. Modes - list, <stream> (run only that one), all (every stream each release needs), record, status.
 ---
 
 # Release tests
 
-Three jobs: **list** the tests, **run** them, **record** the results. The guides, run scripts and reports live in `/home/hestergong/Desktop/repos/release-tests` (one folder per stream); the test code lives in `foxden-e2e-testing-playwright` (branch `hester-dev`) and `foxden-e2e-testing` (Cypress renewal). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
+Three jobs: **list** the tests, **run** them, **record** the results. The guides, run scripts and reports live in the GitHub repo [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (one folder per stream). Work in its local clone: look for a `release-tests` folder next to the test repos, and clone the repo there if there is none. The test code lives in `foxden-e2e-testing-playwright` (branch `hester-dev`) and `foxden-e2e-testing` (Cypress renewal). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
 
 Dev and stage only. Never production, a prod URL, a prod database or the `foxquilt-prod` AWS profile.
 
 Arguments: `/release-tests [list | <stream> [dev|stage] | all [dev|stage] | record | status]`. No argument means `list`.
 
+- `all` runs every stream marked "Yes" under "Per release?" in the Streams table, and only those: today `erp`, `renewal` and `installment`, with `nightly` read the next morning. Streams marked for one release only (`tnc`, `load`) are left out of `all`; they run when named (`/release-tests all tnc`, or `/release-tests tnc`). The preflight line lists what `all` will run and what it leaves out.
 - A stream name alone is the short form of run: `/release-tests renewal` runs only renewal, then records it. Several names run only those: `/release-tests renewal installment`.
 - No environment given means stage. Say "on stage" in the preflight line before starting.
 - A word after the stream narrows it when the README has that part: `/release-tests installment ca`, `/release-tests renewal docs`, `/release-tests tnc concurrency`. Run only the commands for that part; the report says which parts were not run.
@@ -43,7 +44,7 @@ Run only what was named. After the run ends, do **record** for it without being 
    - Sessions: `TEST_ENV=<env> yarn broker:auth`, `yarn stripe:auth` and `STRIPE_ACCOUNT=CA yarn stripe:auth` need a person at the browser. Ask the user to do them; do not work around a login.
    - For `installment` back-compatibility: the pair to bill is in the newest `installment/reports/` file.
 2. **Start** the stream's script or command with `run_in_background`, from the `release-tests` repo. `unset ELECTRON_RUN_AS_NODE` before Cypress. Logs and `summary.txt` go to `~/.local/share/tnc-release-run/<time>-<env>[-stream]/`.
-3. **Order for `all`**: `tnc` first (its first test proves the event bus works; if it fails, stop and report), then `erp`, `renewal` and `installment`, which may run side by side in separate shells. `load` runs alone, last, when nothing else is using the environment. `nightly` is read the next morning.
+3. **Order for `all`**: `erp`, `renewal` and `installment` may run side by side in separate shells. `nightly` cannot run in the same session: after the others end, tell the user it is due the next morning and what command to give (`/release-tests nightly`). When `tnc` is named too, it goes first (its first test proves the event bus works; if it fails, stop and report). When `load` is named, it runs alone, last, when nothing else is using the environment.
 4. **While it runs**: read `summary.txt`, not the full logs. Do not poll in a loop; the background task notifies when it ends.
 5. **On a failure**: run the `triage` skill on it before anything else. Then:
    - Test code at fault: fix it, rerun that case, record the rerun's result as the result.
