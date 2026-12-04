@@ -32,7 +32,7 @@ The counts in this table are a summary. If a README disagrees, the README is rig
 
 ## list
 
-Print one table: stream, cases, time, per release or not, and the last run (newest file in `<stream>/reports/`, with its environment, release and pass count read from the report's Summary). Add the prerequisites that are missing right now, if cheap to check: `.auth/broker-<env>.json` and the Stripe session files in the test repo.
+Print one table: stream, cases, time, per release or not, and the last run (the newest file in `<stream>/reports/` named `<date>-<env>-<release>.md`, with its environment, release and pass count read from the report's Summary). A report with a further suffix in its name (`...-6.13.0-payment-enhancements.md`) is an extra check for that release, not a run of the stream: name it in a line under the table. For `tnc`, a report's total may include the Optional ERP purchases, which the `erp` stream owns; say so when the count differs from the Cases column. Add the prerequisites that are missing right now, if cheap to check: `.auth/broker-<env>.json` and the Stripe session files in the test repo.
 
 ## run (`<stream>` or `all`)
 

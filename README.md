@@ -1,6 +1,6 @@
 # skills
 
-Personal Claude Code skills. Each folder holds one skill as a `SKILL.md`.
+Claude Code skills for the daily work of the Foxden tech team: release tests, failure triage, profession changes, meetings and standup. Each folder holds one skill as a `SKILL.md`. A skill is a set of written instructions that Claude Code follows when you type its command.
 
 | Skill | Command | What it does |
 |---|---|---|
@@ -12,15 +12,18 @@ Personal Claude Code skills. Each folder holds one skill as a `SKILL.md`.
 
 ## Install
 
-Copy a skill's folder into `~/.claude/skills/`:
+Clone this repo, then link the skills you want into `~/.claude/skills/`, from the root of the clone:
 
 ```bash
-cp -r standup ~/.claude/skills/
+mkdir -p ~/.claude/skills
+ln -s "$PWD/standup" ~/.claude/skills/standup
+ln -s "$PWD/triage" ~/.claude/skills/triage
+ln -s "$PWD/meet" ~/.claude/skills/meet
 ```
 
-Claude Code runs the copies under `~/.claude/skills/`, so an edit there needs copying back here, and the other way round.
+Link, do not copy: a `git pull` then updates the skills, and what a skill adds to its own files (`triage/known-causes.md`, `meet/corrections.md`) lands in your clone, ready for a pull request.
 
-`triage` appends to its own `known-causes.md` and `meet` to its own `corrections.md`, so link them instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`, `ln -s "$PWD/meet" ~/.claude/skills/meet`); `profession` and `release-tests` are linked the same way.
+Then type the command in Claude Code, for example `/standup`. On its first run a skill asks for the folders it needs and saves them in a settings file on your machine.
 
 `standup`, `triage` and `meet` have no machine-specific paths: each reads a small settings file on your own machine (see below). The other skills (`profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
 
