@@ -7,39 +7,60 @@ description: Triage an error message, failing e2e test or "is this a bug?" repor
 
 Input: an error string, a failing test's output, a screenshot, or a ticket key. Goal: say what failed, why, whose problem it is, and what to do next, in that order.
 
-Environments: local, dev and stage only. Never query production, a prod URL or the `foxquilt-prod` AWS profile, even to compare.
+## Rules
+
+- Environments: local, dev and stage only. Never query production, a prod URL or the `foxquilt-prod` AWS profile, even to compare.
+- The dev and stage Lambdas and their logs are in the AWS account that also holds production. Do not use that account. When only those logs can settle a question, say so and ask the user to read them.
+- Never print a connection string, password or token, and never `source` an `.env` file into the shell: let the test code or a script load it.
+- Read-only on Jira and GitHub: no ticket transitions or comments, no push, no merge, no approval.
+
+## Settings
+
+Read `~/.claude/triage.json` first:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/the/work/repos",
+  "releaseTestsDir": "/path/to/the/release-tests/clone"
+}
+```
+
+- `reposDir`: the folder whose sub-folders are the service and e2e repos (`foxcom-forms-backend`, `foxcom-payment-backend`, `foxden-e2e-testing-playwright` and so on).
+- `releaseTestsDir`: optional; the local clone of the release-tests repo. Leave it out when the user does not run the release tests.
+
+If the file is missing, ask the user for `reposDir` in one message, write the file, and carry on. Never guess a folder.
 
 ## 1. Match against known causes
 
 Read `known-causes.md` in this folder and compare the input with each signature. Many failures here look like a bug in the change under test and are an environment or test problem.
 
 - On a match, do not stop at the label: run that entry's quick check and report its result. A match with a failing check is not a match.
-- The entry's memory file (under `/home/hestergong/.claude/projects/-home-hestergong-Desktop-repos/memory/`) has the detail; read it before explaining the cause.
+- Each entry carries its own detail. Read the whole entry before explaining the cause.
 
 ### Entries for issues that are fixed
 
 The list holds only causes that can still occur on dev.
 
-- When the user says an issue is fixed, or the investigation finds the fix, check that the fix is deployed on dev (merged and released there, or for test code, committed). If it is, delete the entry. The memory file keeps the history.
+- When the user says an issue is fixed, or the investigation finds the fix, check that the fix is deployed on dev (merged and released there, or for test code, committed). If it is, delete the entry. The git history of the file keeps the record.
 - Fixed but not yet on dev (merged and undeployed, or an uncommitted test fix): keep the entry and add `Status: fixed <date>, <PR or commit>, not yet on dev`. Delete it once it is.
 - A match on an entry with a Status line is a lead, not an answer: run the quick check before blaming it.
 - Before trusting an old entry, check it is still true when that is cheap (a `git grep` on master for the fix).
 
 ### A failure from a release test
 
-When the failing test is one of the release tests (the `release-tests` skill, or a run of a script in the [HesterGong/release-tests](https://github.com/HesterGong/release-tests) repo), read that stream's `README.md` in the repo's local clone before investigating: its "Things to know" section lists behaviour that looks like a failure and is expected. Treat a match there like a match in `known-causes.md`. The class and cause from this triage go into that run's report in `<stream>/reports/`.
+Skip this when `releaseTestsDir` is not set. When the failing test is one of the release tests (the `release-tests` skill, or a run of a script in the release-tests repo), read that stream's `README.md` under `releaseTestsDir` before investigating: its "Things to know" section lists behaviour that looks like a failure and is expected. Treat a match there like a match in `known-causes.md`. The class and cause from this triage go into that run's report in `<stream>/reports/`.
 
 ## 2. Investigate when nothing matches
 
 Work from evidence, cheapest first:
 
 1. The failure's own artifacts: Playwright `test-results/**/error-context.md`, screenshots and trace; Cypress screenshots and video; the GraphQL request and response when logged.
-2. Which service answered. Find the resolver or handler for the failing operation in `/home/hestergong/Desktop/repos` and read it; a frontend error boundary usually hides a backend error.
+2. Which service answered. Find the resolver or handler for the failing operation under `reposDir` and read it; a frontend error boundary usually hides a backend error.
 3. The data. Read the dev or stage Mongo documents the code reads (the e2e repos' `.env` holds the URLs). Compare with a run that passed.
-4. What changed: `git log` on the failing path in the service's repo, and the ticket if one is named (Jira through the Atlassian connector, read-only).
+4. What changed: `git log` on the failing path in the service's repo, and the ticket if one is named (Jira through the Atlassian connector; without the connector, carry on and say so).
 5. Whether it reproduces: rerun once. A failure that passes on rerun is still reported, as intermittent, with what differed.
 
-Dev lambdas and their logs are not in the default AWS account, so prefer Mongo, Mailtrap and the suite's own output over CloudWatch. In Mongo, `AuditEvents` says what happened; `ActionLog` has one row per GraphQL action with `actionName`, `startTime` and `elapsedTime` in seconds, so use it for "was it slow" and "did it time out" (API Gateway cuts a call at 29 seconds).
+Prefer Mongo, Mailtrap and the suite's own output over CloudWatch (see Rules). In Mongo, `AuditEvents` says what happened; `ActionLog` has one row per GraphQL action with `actionName`, `startTime` and `elapsedTime` in seconds, so use it for "was it slow" and "did it time out" (API Gateway cuts a call at 29 seconds).
 
 ## 3. Classify
 
@@ -53,7 +74,14 @@ State one of:
 
 ## 4. Record a new cause
 
-When the cause is new and likely to recur, add an entry to `known-causes.md` (signature, cause, quick check, class) and save the detail as a `reference` memory. One-off causes are not recorded. Tell the user the file changed; it is committed only when they ask.
+When the cause is new and likely to recur, add an entry to `known-causes.md`. One-off causes are not recorded. An entry has:
+
+- a heading that is the signature someone would see (the error text, or the symptom);
+- **Where**, **Cause**, **Quick check** (something a person can run in a minute, with the result that confirms it), **Class**;
+- **Detail** when the cause needs it: the file or function at fault, the ticket or PR, the date it was last checked;
+- no names of people for an action (write the role: "the account owner"), no secrets, no ids of real customers.
+
+Tell the user the file changed. The list is shared: the change is committed only when the user asks, and reaches the others through a pull request to the skills repo.
 
 ## Report
 

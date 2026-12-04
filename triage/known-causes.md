@@ -1,7 +1,8 @@
 # Known causes
 
-One entry per recurring failure. "Memory" names the file with the full account, under
-`/home/hestergong/.claude/projects/-home-hestergong-Desktop-repos/memory/`.
+One entry per recurring failure that can still occur on dev or stage. Each entry stands on its own: the signature, where it shows, the cause, a quick check, the class, and the detail needed to explain it.
+
+Add an entry through a pull request. Delete an entry once its fix is on dev.
 
 ## "A POST request to the Comply Advantage searches API failed"
 
@@ -9,7 +10,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** the sanctions screening call failed. It uses only the contact's name and the company name, so it has nothing to do with profession or survey JSON changes. Usually transient on the provider's side.
 - **Quick check:** rerun the purchase once after a few minutes, and look in `ActionLog` for other `completeApplication` calls in the same window: when all of them fail, it is the provider. Do not use the public `checkSanctions` query as a smoke test: checked 2026-12-01 on dev and stage, it answers "Cannot return null for non-nullable field Query.checkSanctions" in 0.1 s without calling the provider (no resolver is registered for it), whether or not screening works.
 - **Class:** environment.
-- **Memory:** `reference_complyadvantage_error.md`
+- **Detail:** thrown in foxcom-forms-backend `src/context/complyAdvantage/API.ts` when the provider's `POST /searches` answers 400 or above. The handler does not log the status or the body, so the service logs do not say why.
 
 ## "Error sending TnC e-signature", then a blank page
 
@@ -17,7 +18,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** a backend failure behind a generic frontend error. Most often version-controller's `getVersionFromQuote` finds no `PolicyVersion` for the quote, or no workflow version covers today's date.
 - **Quick check:** look for a `PolicyVersion` with `data.quoteObjectId` equal to the quote; expect none when this is the cause.
 - **Class:** environment or product bug upstream of the test; never the test.
-- **Memory:** `reference_tnc_esign_version_chain.md`
+- **Detail:** the chain is foxcom-forms `sendTnCESignature` → foxcom-payment-backend → foxden-version-controller `getVersionFromQuote`, which throws "No policy version found for quoteObjectId" (HTTP 200 with an `errors` array). The `PolicyVersion` for a quote is written when the quote is created, not at payment, so the fault is upstream of the click.
 
 ## Every spec fails at its first email wait
 
@@ -25,7 +26,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** the shared Mailtrap account's monthly limit is spent; the app did send the mail.
 - **Quick check:** an SMTP send to the sandbox answers `535 5.7.0 The email limit is reached`. Deleting messages does not help.
 - **Class:** environment. Fall back to the Gmail reader until the account owner resets it.
-- **Memory:** `reference_mailtrap_inbox_cap.md`
+- **Detail:** the app's audit still shows `sendApplicationGroupEmail` with `emailSent: true`. Only the account owner can see the usage or reset it. First seen 2026-11-06, after a dev billing job sent several hundred reminder emails.
 
 ## Cypress: selfserve `/terms` sits on the loading screen for about 60 seconds
 
@@ -33,23 +34,21 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** Auth0 silent authentication cannot complete under Cypress and only gives up at its 60 second timeout. Real browsers are not affected.
 - **Quick check:** the step passes with a 90 second timeout (180 for the DocuSign step).
 - **Class:** test code. No intercept can fix it.
-- **Memory:** `project_selfserve_otp_cypress_stall.md`
+- **Detail:** foxcom-payment-frontend's `ApolloApp` waits for Auth0's `getTokenSilently()` before it renders. Under Cypress with `chromeWebSecurity: false` the reply from the hidden iframe arrives with the wrong origin and is ignored. The error is swallowed, so nothing shows in the test output. Each fresh page load with an empty token cache waits again.
 
 ## `cypress run` dies with "cachedDataRejected" or "bad option: --no-sandbox"
 
-- **Where:** running Cypress from Claude's shell.
-- **Cause:** the shell exports `ELECTRON_RUN_AS_NODE=1`.
+- **Where:** running Cypress from the shell of Claude Code's VS Code extension.
+- **Cause:** that shell exports `ELECTRON_RUN_AS_NODE=1`, so the Cypress binary runs as plain Node.
 - **Quick check:** `unset ELECTRON_RUN_AS_NODE` and run again.
 - **Class:** test setup.
-- **Memory:** `reference_cypress_cli_from_claude_shell.md`
 
 ## `yarn: command not found`, or a pre-commit hook fails to find node
 
-- **Where:** any repo, from Claude's shell.
-- **Cause:** node is not on the PATH by default.
-- **Quick check:** `export PATH=~/.nvm/versions/node/v22.17.0/bin:$PATH`.
+- **Where:** any repo, from Claude Code's shell, on a machine where node comes from nvm.
+- **Cause:** the shell does not load nvm, so node is not on the PATH.
+- **Quick check:** `source ~/.nvm/nvm.sh`, or put the node version's `bin` folder first on the PATH, then run again.
 - **Class:** test setup.
-- **Memory:** `reference_backend_jest_env.md`
 
 ## Jest: "Instance Exited before being ready"
 
@@ -57,7 +56,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** the in-memory Mongo version is not pinned when Jest is started directly. `yarn test` and CI pin it (checked on `release-6.13.0`, 2026-12-01); `npx jest <files>` does not.
 - **Quick check:** `MONGOMS_VERSION=8.0.26 npx jest <files> --coverage=false`.
 - **Class:** test setup.
-- **Memory:** `reference_backend_jest_env.md`
+- **Detail:** foxcom-forms needs `CI=true yarn test --watchAll=false <file>`; plain `npx jest` there fails to parse TypeScript.
 
 ## A profession "cannot get a quote" and goes to the broker flow
 
@@ -65,21 +64,21 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** usually intended. `9999_*` codes are broker professions, and some `9219_*` codes are listed as ineligible on purpose (survey-json #598).
 - **Quick check:** look for the code in the `ProfessionIneligible` trigger of the country's `biz_coverage` file, and in the master profession list.
 - **Class:** not a bug, unless the code is in neither the eligible nor the ineligible list.
-- **Memory:** `project_ncp5632_unrouted_professions.md`, `project_eo_lob_professions.md`
+- **Detail:** eight coaching, training, tutoring and assistant professions have been broker on purpose since NCP-5247 (survey-json #598). NCP-5632 reported them as missing; the one real gap, Sports Photographers, was fixed in survey-json #613, which also added a test that every `9219_*` picker code is routed.
 
 ## A survey JSON edit has no effect on dev or stage
 
 - **Cause:** survey JSONs are served from S3, so a repo edit does nothing until it is deployed. Locally, only forms-backend has an override.
 - **Quick check:** compare the S3 copy's content with the repo file.
 - **Class:** environment.
-- **Memory:** `project_survey_json_s3.md`
+- **Detail:** the backends read the bucket named by `SURVEYJSON_S3_BUCKETNAME` (foxcom-forms-backend `src/utils/surveyjs/getSurveyJSON.ts`, and the same in rating-quoting). Frontend code edits do hot-reload; the JSON does not.
 
 ## A question the customer never saw appears answered on the quote PDF
 
 - **Cause:** a question inside a hidden panel keeps its `defaultValue`; SurveyJS does not treat a hidden panel's children as invisible, and the new-application flow does not strip them.
 - **Quick check:** find the question's panel `visibleIf` and its `defaultValue` in the survey JSON.
 - **Class:** product bug (known).
-- **Memory:** `project_ecommerce_panel_substring.md`
+- **Detail:** first seen with the Canada `eCommerce` panel ("Are 100% of your sales generated online?") on a photographer's quote. In foxcom-forms the resume flow strips these answers with `isInsideHiddenConditionalPanel`; the new-application flow (`Commercial.tsx`) only sets `clearInvisibleValues`, which relies on `question.isVisible`.
 
 ## Installment charged and booked, but no installment marked paid
 
@@ -87,7 +86,6 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Quick check:** the policy has a paid installment dated within 3 days of the charge.
 - **Still there in 6.13.0** (checked 2026-12-01): `selectInstallmentToSettle` picks the installment within 3 days of the invoice's period without looking at `isPaid`.
 - **Class:** test procedure. Use another policy, or wait.
-- **Memory:** `project_installment_e2e_automation.md`
 
 ## DocuSign rejects one tab's link as expired (`ttl_expired`) when Terms is open in two tabs
 
@@ -103,8 +101,7 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Cause:** the environment was unstable for some minutes. Seen so far: Mongo had no primary (`MongoServerSelectionError`, `ReplicaSetNoPrimary`), so the `glTnC` Lambda crashed at start; and the version controller answered with a non-JSON body ("Unexpected non-whitespace character after JSON at position 3"). `glTnC` and `eoTnC` run with `maximumRetryAttempts: 0` and no dead-letter queue (still so on `release-6.13.0`, checked 2026-12-04), so a Lambda that crashes at start publishes no failure and its job stays pending.
 - **Quick check:** the jobs that did not complete all fall inside one window of a few minutes, and the same profession and state completed in other jobs before and after. Failures spread over the day, or one combination that always fails, are not this.
 - **Since then:** a failed attempt is retried by the Terms page, up to 3 attempts (NCP-6035), and a timed-out job is recorded as failed (NCP-6034), both merged 2026-11-20. shared-lib 3.32.0 raised the Mongo server selection timeout from 6 to 15 seconds (NCP-6092). A job whose Lambda crashed at start is still only closed while the page is polling.
-- **Class:** environment. The Lambda logs are in the AWS account that also holds production: Claude does not read them; ask Hester.
-- **Source:** `helpers/standup/2026-11-20.md`
+- **Class:** environment. The Lambda logs are in the AWS account that also holds production: Claude does not read them; ask the user to.
 
 ## A broker spec fails at the broker portal login
 
@@ -140,6 +137,6 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 
 - **Where:** any purchase or renewal spec on an environment with 6.13.0, run from test code older than the release.
 - **Cause:** 6.13.0 has a new date picker ("Choose date" button) and renamed dropdowns on the forms page.
-- **Quick check:** Playwright: `CustomerInfoPage.ts` and `canadaFlow.ts` on `hester-dev` handle both pickers. Cypress: the fix is e2e-testing #311 (MET-544); the branch under test must contain it.
+- **Quick check:** Playwright: `CustomerInfoPage.ts` and `canadaFlow.ts` in foxden-e2e-testing-playwright (branch `hester-dev`) handle both pickers. Cypress: the fix is e2e-testing #311 (MET-544); the branch under test must contain it.
 - **Class:** test code.
 

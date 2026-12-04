@@ -23,7 +23,7 @@ Claude Code runs the copies under `~/.claude/skills/`, so an edit there needs co
 
 `triage` appends to its own `known-causes.md`, so link it instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`); `profession` and `release-tests` are linked the same way.
 
-The other skills (`meet`, `triage`, `profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere. `standup` does not: see below.
+`standup` and `triage` have no machine-specific paths: each reads a small settings file on your own machine (see below). The other skills (`meet`, `profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
 
 ## standup settings
 
@@ -50,3 +50,38 @@ What it needs:
 - `gh`, signed in, for pull requests.
 - `git config user.email` set to the address on your commits: the skill uses it to find your work.
 - The Atlassian connector, for ticket status. Without it the skill carries on and says Jira was skipped.
+
+## triage settings
+
+`triage` reads `~/.claude/triage.json`, a file on your own machine that is not part of this repo:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/your/work/repos",
+  "releaseTestsDir": "/path/to/your/release-tests/clone"
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `reposDir` | The folder whose sub-folders are the service and e2e repos. The skill reads the failing resolver or handler from them. |
+| `releaseTestsDir` | Optional. The local clone of the release-tests repo. Leave it out when you do not run the release tests. |
+
+On the first `/triage` without the file, the skill asks for `reposDir` and writes it.
+
+What it needs:
+
+- The e2e repos cloned under `reposDir`, with their `.env` filled in for dev or stage: the skill reads Mongo through them.
+- The Atlassian connector, for a ticket named in the failure. Without it the skill carries on and says so.
+
+What it never does: read production (URLs, databases, or the AWS account that holds it), print a secret, push, merge or change a ticket. These rules are in the skill itself.
+
+### The known-causes list
+
+`triage/known-causes.md` is the shared part: one entry per failure that keeps coming back, each with a signature, a quick check and a class (environment, test code, test setup, product bug). Link the skill instead of copying it, so that new entries land in your clone:
+
+```bash
+ln -s "$PWD/triage" ~/.claude/skills/triage
+```
+
+Add an entry through a pull request. Delete an entry once its fix is on dev.
