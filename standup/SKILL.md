@@ -1,11 +1,29 @@
 ---
 name: standup
-description: Daily standup notes for Hester. Use when the user says /standup, "record today's work", "standup notes", or asks what to say at standup. Writes or updates helpers/standup/<standup date>.md and produces the spoken version.
+description: Daily standup notes. Use when the user says /standup, "record today's work", "standup notes", or asks what to say at standup. Writes or updates one notes file per standup date and produces the spoken version.
 ---
 
 # Standup
 
-Notes live in `/home/hestergong/Desktop/helpers/standup/YYYY-MM-DD.md`, one file per standup, named for the **standup date** (the next weekday at 10:00 America/Toronto). Conventions are in `/home/hestergong/Desktop/helpers/CLAUDE.md`; read it first.
+One notes file per standup, named `YYYY-MM-DD.md` for the **standup date** (the next weekday at 10:00 America/Toronto), in the user's notes directory.
+
+## Settings
+
+Read `~/.claude/standup.json` first:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/the/work/repos",
+  "notesDir": "/path/to/the/folder/for/standup/notes",
+  "autoPush": false
+}
+```
+
+- `reposDir`: the folder whose sub-folders are the git repos the user works in.
+- `notesDir`: where the standup files go. It does not have to be in a git repo.
+- `autoPush`: when `true`, commit and push each changed standup file without asking (see **Commit and push**). Default `false`.
+
+If the file is missing, ask the user for the two folders in one message, write the file with `autoPush: false`, and carry on. Never guess a folder.
 
 ## Modes
 
@@ -19,7 +37,7 @@ Pick from the argument or the time of day:
 1. Work out the standup date: next weekday after today (Friday → Monday). Open that file if it exists and update it in place; several `record` runs on the same day all land in the same file. Only create a file when none exists for that date.
 2. Gather what happened today from sources, not memory:
    - this session's own work, if any;
-   - `git log --since=midnight --author=hestergong` in each repo under `/home/hestergong/Desktop/repos` that has commits today, plus `git status --short` for uncommitted work worth mentioning;
+   - `git log --since=midnight --author="$(git config user.email)"` in each repo under `reposDir` that has commits today, plus `git status --short` for uncommitted work worth mentioning;
    - `gh pr list --author @me --state all --limit 20` in those repos for PRs opened, updated or merged today, and `gh pr view` comments the user posted;
    - the previous standup file's "Today" list, to mark items done, moved or dropped;
    - Jira (see **Jira** below): the user's tickets updated today, and the status of every ticket a commit, branch or PR above names.
@@ -37,7 +55,7 @@ Pick from the argument or the time of day:
 
 ## Jira
 
-Read through the Atlassian connector (`mcp__claude_ai_Atlassian_MCP__*`, site `foxquilt.atlassian.net`). It is connected read-only: never try to transition, comment on or edit a ticket.
+Read through the Atlassian connector (`mcp__claude_ai_Atlassian_MCP__*`, site `foxquilt.atlassian.net`). Read only: never transition, comment on or edit a ticket.
 
 - Today's tickets: `searchJiraIssuesUsingJql` with `assignee = currentUser() AND updated >= startOfDay() ORDER BY updated DESC`, fields `summary`, `status`.
 - A ticket named in a commit, branch or PR: `getJiraIssue` for its status.
@@ -46,20 +64,22 @@ Read through the Atlassian connector (`mcp__claude_ai_Atlassian_MCP__*`, site `f
 Use it this way:
 
 - Put each stream's ticket key and Jira status under **Reference**; the spoken sections name the work, not the key.
-- Where Jira and GitHub disagree (PR merged but the ticket still "in PR", work started on a "To Do" ticket), add a line under **Today** asking the user to move the ticket. The user moves it; the connector cannot.
+- Where Jira and GitHub disagree (PR merged but the ticket still "in PR", work started on a "To Do" ticket), add a line under **Today** asking the user to move the ticket. The user moves it.
 - A ticket updated today by someone else (a comment, a status change by QA) goes under **Follow-ups / asks** when it needs an answer.
 - Connector missing or refused: carry on without Jira and say so in one line.
 
-## Commit and push (every run that changes a file)
+## Commit and push
 
-`/home/hestergong/Desktop/helpers` is a private git repo (`origin` = HesterGong/helpers, branch `main`). After `record` or `prep` writes or updates a standup file, commit and push it without asking; the user approved this as a standing rule on 2026-11-16, for standup files only.
+Only when `autoPush` is `true` and `notesDir` is inside a git repo with a remote. Otherwise write the file and do nothing with git.
+
+After `record` or `prep` writes or updates a standup file, commit and push it without asking, from the notes repo, to the branch it is on:
 
 ```bash
-cd /home/hestergong/Desktop/helpers && git add standup/*.md && git commit -m "standup: <standup date>" && git push origin main
+cd <notesDir> && git add -- *.md && git commit -m "standup: <standup date>" && git push
 ```
 
-- Stage only `standup/*.md`; leave every other change in the repo alone.
-- Nothing to commit → skip silently. Push rejected (remote ahead) → `git pull --rebase origin main`, then push again; on a conflict stop and tell the user.
+- Stage only the standup files in `notesDir`; leave every other change in that repo alone.
+- Nothing to commit → skip silently. Push rejected (remote ahead) → `git pull --rebase`, then push again; on a conflict stop and tell the user.
 - The same applies to any edit of a standup file made outside this skill (a correction during other work): commit and push right after the edit.
 - Say in one line that it was committed and pushed.
 
@@ -82,4 +102,9 @@ The first three sections are what the user reads out at standup, so write them t
 
 Everything else goes under **Reference**: PR numbers with commits, times, counts, run details, mistakes, uncommitted work, pending checks. Steps 3 to 6 of `record` still apply; the ids land in Reference and the summary lands in the top sections.
 
-Dates in names and headings are absolute. No secrets in the file.
+## Rules
+
+- Dates in names and headings are absolute.
+- Unknown stays "unknown", with what would settle it.
+- No secrets, tokens or passwords in the file.
+- Local, dev and stage only: never read production data to fill the notes.

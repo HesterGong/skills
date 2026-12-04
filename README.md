@@ -23,4 +23,4 @@ Claude Code runs the copies under `~/.claude/skills/`, so an edit there needs co
 
 `triage` appends to its own `known-causes.md`, so link it instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`); `profession` and `release-tests` are linked the same way.
 
-The skills contain paths specific to one machine (`/home/hestergong/...`); change them before using the skills elsewhere.
+`standup` has no machine-specific paths: it reads `~/.claude/standup.json` (repos folder, notes folder, `autoPush`) and asks for the two folders on its first run. The other skills still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
