@@ -4,7 +4,7 @@ Personal Claude Code skills. Each folder holds one skill as a `SKILL.md`.
 
 | Skill | Command | What it does |
 |---|---|---|
-| `meet` | `/meet prep`, `/meet live`, `/meet record`, "catch me up", `/meet view`, `/meet end`, `/meet debrief` | Code Q&A support for Google Meet calls. The skill lives in the [meet-capture](https://github.com/HesterGong/meet-capture) repo, in `skill/meet/`, next to the capture it needs; install it from there. |
+| `meet` | `/meet prep`, `/meet live`, `/meet record`, "catch me up", `/meet view`, `/meet end`, `/meet debrief` | Code Q&A support for Google Meet calls. `record` captures a call's captions; "catch me up" summarises what was said since you last asked; `live` also answers questions from the codebase as they are asked; `debrief` writes the notes and action items. Needs [meet-capture](https://github.com/HesterGong/meet-capture) (Chrome extension and local receiver) installed on the same machine. |
 | `standup` | `/standup` | Records the day's work into standup notes and produces the spoken version. Reads ticket status from Jira through the Atlassian connector (read-only). |
 | `triage` | `/triage <error or failing test>` | Checks an error or failing e2e test against `known-causes.md`, investigates when nothing matches, and records new recurring causes. |
 | `profession` | `/profession` | Checklist for adding, re-routing, re-coding or renaming a profession across the survey JSON, the mapper copies and the agent filter. |
@@ -20,9 +20,9 @@ cp -r standup ~/.claude/skills/
 
 Claude Code runs the copies under `~/.claude/skills/`, so an edit there needs copying back here, and the other way round.
 
-`triage` appends to its own `known-causes.md`, so link it instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`); `profession` and `release-tests` are linked the same way.
+`triage` appends to its own `known-causes.md` and `meet` to its own `corrections.md`, so link them instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`, `ln -s "$PWD/meet" ~/.claude/skills/meet`); `profession` and `release-tests` are linked the same way.
 
-`standup` and `triage` have no machine-specific paths: each reads a small settings file on your own machine (see below). The other skills (`profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
+`standup`, `triage` and `meet` have no machine-specific paths: each reads a small settings file on your own machine (see below). The other skills (`profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
 
 ## standup settings
 
@@ -84,3 +84,29 @@ ln -s "$PWD/triage" ~/.claude/skills/triage
 ```
 
 Add an entry through a pull request. Delete an entry once its fix is on dev.
+
+## meet settings
+
+`meet` needs [meet-capture](https://github.com/HesterGong/meet-capture) on the same machine: clone it, load its Chrome extension and start its receiver as its README says. Then link the skill (see Install) and run `/meet`.
+
+The skill reads `~/.claude/meet.json`, a file on your own machine that is not part of this repo. On the first `/meet` without it, the skill asks for the folders and writes it.
+
+```json
+{
+  "captureDir": "/path/to/your/meet-capture/clone",
+  "notesDir": "/path/to/the/folder/for/your/meeting/notes",
+  "reposDir": "/path/to/the/folder/that/holds/your/work/repos",
+  "catchupLanguage": "English"
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `captureDir` | Where the meet-capture repo is cloned. The skill runs its `follow.py` and checks its receiver. |
+| `notesDir` | Where the meeting notes are written, one file per call. |
+| `reposDir` | Optional. The folder that holds your code repos. Without it the skill answers only from the captions and your notes. |
+| `catchupLanguage` | The language of "catch me up" summaries. |
+
+`meet/corrections.md` is the shared list of words Meet's captions get wrong (names, product terms). Add a line through a pull request when a new one keeps coming up.
+
+Before using it in team calls, read "Before you use it in a team" in the meet-capture README: tell the people in the call, and do not capture calls with anyone outside the company without their agreement.
