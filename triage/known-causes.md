@@ -97,6 +97,15 @@ One entry per recurring failure. "Memory" names the file with the full account, 
 - **Class:** not a bug when the tab recovers; product bug when it lands on the quote page.
 - **Source:** `release-tests` repo, `tnc/README.md` and `tnc/reports/2026-11-30-stage-6.13.0.md`
 
+## A few T&C signing jobs stay pending or fail inside one short window
+
+- **Where:** event-driven T&C on dev or stage: a purchase spec times out on the Terms page, or the nightly count shows `OperationTracker` tnc jobs that are `pending` or `failed`. First seen on dev, 2026-11-19, 10:05 to 10:20 UTC: 3 of 317 jobs (1 pending, 2 failed).
+- **Cause:** the environment was unstable for some minutes. Seen so far: Mongo had no primary (`MongoServerSelectionError`, `ReplicaSetNoPrimary`), so the `glTnC` Lambda crashed at start; and the version controller answered with a non-JSON body ("Unexpected non-whitespace character after JSON at position 3"). `glTnC` and `eoTnC` run with `maximumRetryAttempts: 0` and no dead-letter queue (still so on `release-6.13.0`, checked 2026-12-04), so a Lambda that crashes at start publishes no failure and its job stays pending.
+- **Quick check:** the jobs that did not complete all fall inside one window of a few minutes, and the same profession and state completed in other jobs before and after. Failures spread over the day, or one combination that always fails, are not this.
+- **Since then:** a failed attempt is retried by the Terms page, up to 3 attempts (NCP-6035), and a timed-out job is recorded as failed (NCP-6034), both merged 2026-11-20. shared-lib 3.32.0 raised the Mongo server selection timeout from 6 to 15 seconds (NCP-6092). A job whose Lambda crashed at start is still only closed while the page is polling.
+- **Class:** environment. The Lambda logs are in the AWS account that also holds production: Claude does not read them; ask Hester.
+- **Source:** `helpers/standup/2026-11-20.md`
+
 ## A broker spec fails at the broker portal login
 
 - **Where:** foxden-e2e-testing-playwright, any spec that uses the saved broker session (broker new business, endorsements, cancellations, ERP, renewal).
