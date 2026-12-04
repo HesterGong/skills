@@ -41,6 +41,7 @@ Run only what was named. After the run ends, do **record** for it, then **result
 1. **Preflight**, and say the result before starting:
    - Which release is on the environment. Check that `release-<version>` branches exist and are deployed there; if that cannot be read, ask the user for the version.
    - The test repos are on the right branch, and what is uncommitted (it goes into the report header).
+   - Known causes: run the `triage` skill with `review <version>` once per release and environment, so that the list this run's failures are matched against is current. Skip it when it was already done for this release (the entries carry "checked <date> on `release-<version>`"). Report its table in two or three lines: how many entries are still true, which are proposed for deletion. Do not wait for the user's answer on the deletions before starting the run.
    - Sessions: `TEST_ENV=<env> yarn broker:auth`, `yarn stripe:auth` and `STRIPE_ACCOUNT=CA yarn stripe:auth` need a person at the browser. Ask the user to do them; do not work around a login.
    - For `installment` back-compatibility: the pair to bill is in the newest `installment/reports/` file.
 2. **Start** the stream's script or command with `run_in_background`, from the `release-tests` repo. `unset ELECTRON_RUN_AS_NODE` before Cypress. Logs and `summary.txt` go to `~/.local/share/tnc-release-run/<time>-<env>[-stream]/`.

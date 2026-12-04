@@ -6,7 +6,7 @@ Personal Claude Code skills. Each folder holds one skill as a `SKILL.md`.
 |---|---|---|
 | `meet` | `/meet prep`, `/meet live`, `/meet record`, "catch me up", `/meet view`, `/meet end`, `/meet debrief` | Code Q&A support for Google Meet calls. `record` captures a call's captions; "catch me up" summarises what was said since you last asked; `live` also answers questions from the codebase as they are asked; `debrief` writes the notes and action items. Needs [meet-capture](https://github.com/HesterGong/meet-capture) (Chrome extension and local receiver) installed on the same machine. |
 | `standup` | `/standup` | Records the day's work into standup notes and produces the spoken version. Reads ticket status from Jira through the Atlassian connector (read-only). |
-| `triage` | `/triage <error or failing test>` | Checks an error or failing e2e test against `known-causes.md`, investigates when nothing matches, and records new recurring causes. |
+| `triage` | `/triage <error or failing test>`, `/triage review <release>` | Checks an error or failing e2e test against `known-causes.md`, investigates when nothing matches, and records new recurring causes. `review` rechecks every known cause against a release and proposes to delete the ones that are fixed; `release-tests` runs it before each release's tests. |
 | `profession` | `/profession` | Checklist for adding, re-routing, re-coding or renaming a profession across the survey JSON, the mapper copies and the agent filter. |
 | `release-tests` | `/release-tests`, `/release-tests <stream>`, `/release-tests all` | Lists the per-release tests (T&C signing, Optional ERP, renewal, installment, load), runs one stream, or with `all` every stream each release needs, on dev or stage, records a report per run in the [release-tests](https://github.com/HesterGong/release-tests) repo, and writes or updates one results doc (Claude Doc) per release for the team. |
 
@@ -83,7 +83,7 @@ What it never does: read production (URLs, databases, or the AWS account that ho
 ln -s "$PWD/triage" ~/.claude/skills/triage
 ```
 
-Add an entry through a pull request. Delete an entry once its fix is on dev.
+Add an entry through a pull request. Delete an entry once its fix is on dev: `/triage review <release>` finds those, using each entry's **Recheck** line.
 
 ## meet settings
 
