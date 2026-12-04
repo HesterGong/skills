@@ -62,14 +62,14 @@ What it needs:
 ```json
 {
   "reposDir": "/path/to/the/folder/that/holds/your/work/repos",
-  "releaseTestsDir": "/path/to/your/release-tests/clone"
+  "guidesDir": "/path/to/your/release-tests/clone"
 }
 ```
 
 | Setting | Meaning |
 |---|---|
 | `reposDir` | The folder whose sub-folders are the service and e2e repos. The skill reads the failing resolver or handler from them. |
-| `releaseTestsDir` | Optional. The local clone of the release-tests repo. Leave it out when you do not run the release tests. |
+| `guidesDir` | Optional. The folder with the release test guides (the release-tests clone): the same folder and name as in the `release-tests` settings. Leave it out when you do not run the release tests. |
 | `e2eRepo` | Optional. The e2e repo whose `.env` has the dev and stage database settings. Default: `foxden-e2e-testing-playwright` under `reposDir`. |
 | `mongoEnv` | Optional. The names of the database variables in that `.env`, when yours differ from `MONGO_URL` / `MONGO_DB` (dev) and `STAGE_MONGO_URL` / `STAGE_MONGO_DB` (stage). |
 

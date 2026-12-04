@@ -23,12 +23,12 @@ Read `~/.claude/triage.json` first:
 ```json
 {
   "reposDir": "/path/to/the/folder/that/holds/the/work/repos",
-  "releaseTestsDir": "/path/to/the/release-tests/clone"
+  "guidesDir": "/path/to/the/release-tests/clone"
 }
 ```
 
 - `reposDir`: the folder whose sub-folders are the service and e2e repos (`foxcom-forms-backend`, `foxcom-payment-backend`, `foxden-e2e-testing-playwright` and so on).
-- `releaseTestsDir`: optional; the local clone of the release-tests repo. Leave it out when the user does not run the release tests.
+- `guidesDir`: optional; the folder with the release test guides, one sub-folder per stream (the local clone of the release-tests repo). It is the same folder and the same name as in the `release-tests` skill's settings. Leave it out when the user does not run the release tests. A settings file that still calls it `releaseTestsDir` works: read that name when `guidesDir` is absent.
 - `e2eRepo`: optional; the e2e repo whose `.env` has the dev and stage database settings. Left out: `<reposDir>/foxden-e2e-testing-playwright`.
 - `mongoEnv`: optional; the names of the variables in that `.env`, when they differ from the default: `{"dev": ["MONGO_URL", "MONGO_DB"], "stage": ["STAGE_MONGO_URL", "STAGE_MONGO_DB"]}`.
 
@@ -71,7 +71,7 @@ The list holds only causes that can still occur on dev.
 
 ### A failure from a release test
 
-Skip this when `releaseTestsDir` is not set. When the failing test is one of the release tests (the `release-tests` skill, or a run of a script in the release-tests repo), read that stream's `README.md` under `releaseTestsDir` before investigating: its "Things to know" section lists behaviour that looks like a failure and is expected. Treat a match there like a match in `known-causes.md`. The class and cause from this triage go into that run's report in `<stream>/reports/`.
+Skip this when `guidesDir` is not set. When the failing test is one of the release tests (the `release-tests` skill, or a run of a script in the release-tests repo), read that stream's `README.md` under `guidesDir` before investigating: its "Things to know" section lists behaviour that looks like a failure and is expected. Treat a match there like a match in `known-causes.md`. The class and cause from this triage go into that run's report in `<stream>/reports/`.
 
 ## 2. Investigate when nothing matches
 
