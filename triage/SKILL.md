@@ -37,6 +37,7 @@ If the file is missing, ask the user for `reposDir` in one message, write the fi
 Read `known-causes.md` in this folder and compare the input with each signature. Many failures here look like a bug in the change under test and are an environment or test problem.
 
 - On a match, do not stop at the label: run that entry's quick check and report its result. A match with a failing check is not a match.
+- The input gives no environment or time (a bare error string): run the check for dev and stage over the last 24 hours and 7 days, say that this was assumed, and ask for the environment, the time and the spec only if the check cannot settle it. Lead the report with the entry's class and say whether the check confirmed it.
 - Each entry carries its own detail. Read the whole entry before explaining the cause.
 
 ### Entries for issues that are fixed
@@ -58,7 +59,7 @@ Work from evidence, cheapest first:
 
 1. The failure's own artifacts: Playwright `test-results/**/error-context.md`, screenshots and trace; Cypress screenshots and video; the GraphQL request and response when logged.
 2. Which service answered. Find the resolver or handler for the failing operation under `reposDir` and read it; a frontend error boundary usually hides a backend error.
-3. The data. Read the dev or stage Mongo documents the code reads (the e2e repos' `.env` holds the URLs). Compare with a run that passed.
+3. The data. Read the dev or stage Mongo documents the code reads. Compare with a run that passed. To connect: a small node script that loads `<reposDir>/foxden-e2e-testing-playwright/.env` with `dotenv` and uses that repo's `mongodb` package; dev is `MONGO_URL` and `MONGO_DB`, stage is `STAGE_MONGO_URL` and `STAGE_MONGO_DB`. The script prints counts and documents, never the URL. Not `mongosh` with the URL on the command line.
 4. What changed: `git log` on the failing path in the service's repo, and the ticket if one is named (Jira through the Atlassian connector; without the connector, carry on and say so).
 5. Whether it reproduces: rerun once. A failure that passes on rerun is still reported, as intermittent, with what differed.
 
