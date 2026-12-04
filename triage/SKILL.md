@@ -72,19 +72,24 @@ State one of:
 - **Environment**: a dependency or deploy state (third-party API, mail quota, missing grant, stale S3 JSON). Name who can fix it.
 - **Test code**: the test asserted the wrong thing or raced. Fix it, rerun, and report the rerun's result.
 - **Not caused by our change**: a difference that exists without it. Say so and drop it from the result.
+- **Test setup**: the machine, the shell, a saved session or the data the test started from. Say what to set up, then rerun.
+- **Expected behaviour**: it looks like a failure and is intended. Say where that is written down.
 - **Unknown**: say what was ruled out and what would settle it. Never guess a cause to close the question.
+
+In `known-causes.md` the **Class** line holds exactly one of the six class names from that file's "Classes" table, in those words, and nothing else. "Unknown" is never a class there: a cause that is not known is not a known cause.
 
 ## 4. Record a new cause
 
 When the cause is new and likely to recur, add an entry to `known-causes.md`. One-off causes are not recorded. An entry has:
 
 - a heading that is the signature someone would see (the error text, or the symptom);
-- **Where**, **Cause**, **Quick check** (something a person can run in a minute, with the result that confirms it), **Class**;
+- **Where**, **Cause**, **Quick check** (something a person can run in a minute, with the result that confirms it), **Class** (one name from the Classes table);
+- **Not this when**, if the same signature can mean something else: the condition, and what it is then;
 - **Detail** when the cause needs it: the file or function at fault, the ticket or PR, the date it was last checked;
 - **Recheck**: how `review` finds out that the cause is gone (a file to read on the release branch, a command), or "none possible" with the reason;
 - no names of people for an action (write the role: "the account owner"), no secrets, no ids of real customers.
 
-Tell the user the file changed. The list is shared: the change is committed only when the user asks, and reaches the others through a pull request to the skills repo.
+Add the entry's row to the index table. Tell the user the file changed. The list is shared: the change is committed only when the user asks, and reaches the others through a pull request to the skills repo.
 
 ## Review the list (`review <release>`)
 
@@ -92,14 +97,14 @@ The list only grows unless someone goes through it. `review` goes through every 
 
 1. Work out the release branch (`release-<version>`) and fetch it in the repos the entries name (`git fetch`, nothing else: no checkout of a branch the user is not on; read files with `git show origin/release-<version>:<path>` or `git grep <text> origin/release-<version>`).
 2. For each entry, do what its **Recheck** line says, and give one result:
-   - **Still true**: the check shows the cause is still there. Update the date in the entry ("checked <date> on `release-<version>`").
+   - **Still true**: the check shows the cause is still there.
    - **Gone**: the check shows the fix, and the fix is on dev (the release is deployed there, or for test code, committed on the branch the team runs). Propose to delete the entry.
    - **Fixed, not on dev yet**: add the `Status:` line (see "Entries for issues that are fixed").
    - **Cannot be checked**: the Recheck line says none is possible, or the check needs something not available (a login, the AWS account). Keep the entry and say why.
 3. An entry without a Recheck line: write one if a cheap check exists, and say that it was added.
 4. Never run a purchase, a test suite or anything that writes to an environment for a review. A check that would need one is "cannot be checked".
 5. Reply with one table: entry, result, evidence in a few words (the file and what it shows). Then the list of proposed deletions.
-6. Edit `known-causes.md` for the dates and Status lines. Deletions wait for the user's yes: the list is shared. Nothing is committed unless the user asks.
+6. Edit `known-causes.md`: replace each entry's **Checked** line with the date, the branch and the result in a few words, set the "Last review" line above the index, add Status lines, and keep the index table in step with the entries (number, signature, class). Deletions wait for the user's yes: the list is shared. Nothing is committed unless the user asks.
 
 ## Report
 

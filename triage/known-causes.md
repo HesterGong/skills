@@ -4,108 +4,152 @@ One entry per recurring failure that can still occur on dev or stage. Each entry
 
 Add an entry through a pull request. Delete an entry once its fix is on dev.
 
+## Classes
+
+Every entry has exactly one class, written as below. A case where the same signature means something else goes in the entry's **Not this when** line, not in the class.
+
+| Class | Meaning | Who acts |
+|---|---|---|
+| environment | A dependency or the deploy state of dev or stage: a provider, a quota, a missing version, a database with no primary. | Whoever owns that dependency; the test is rerun later. |
+| test setup | The machine, the shell, a saved session or the data the test starts from. | The person running the test. |
+| test code | The test asserts the wrong thing, waits too short or does not know a new page. | The test's author: fix, rerun. |
+| product bug (known) | The product is wrong, and it is already known. | Nobody new; name the ticket when there is one. |
+| expected behaviour | It looks like a failure and is intended. | Nobody. |
+| not caused by our change | A difference that exists without the change under test. | Nobody; it is left out of the result. |
+
+## Index
+
+Last review: 2026-12-04 on `release-6.13.0`.
+
+| # | Signature | Class |
+|---|---|---|
+| 1 | "A POST request to the Comply Advantage searches API failed" | environment |
+| 2 | "Error sending TnC e-signature", then a blank page | environment |
+| 3 | Every spec fails at its first email wait | environment |
+| 4 | Cypress: selfserve `/terms` sits on the loading screen for about 60 seconds | test code |
+| 5 | `cypress run` dies with "cachedDataRejected" or "bad option: --no-sandbox" | test setup |
+| 6 | `yarn: command not found`, or a pre-commit hook fails to find node | test setup |
+| 7 | Jest: "Instance Exited before being ready" | test setup |
+| 8 | A profession "cannot get a quote" and goes to the broker flow | expected behaviour |
+| 9 | A survey JSON edit has no effect on dev or stage | environment |
+| 10 | A question the customer never saw appears answered on the quote PDF | product bug (known) |
+| 11 | Installment charged and booked, but no installment marked paid | test setup |
+| 12 | A few T&C signing jobs stay pending or fail inside one short window | environment |
+| 13 | A broker spec fails at the broker portal login | test setup |
+| 14 | Local: every purchase fails at payment, the backend rejects the Stripe webhook | test setup |
+| 15 | GL add-coverage endorsement: the email attaches E&O documents | product bug (known) |
+| 16 | Release 6.13.0: PDF comparison reports "POLICY NUMBER:" lines on GL form pages | not caused by our change |
+| 17 | Release 6.13.0: a purchase spec fails at the first date field on the forms page | test code |
+
+# Entries
+
 ## "A POST request to the Comply Advantage searches API failed"
 
 - **Where:** `completeApplication` on dev or stage.
 - **Cause:** the sanctions screening call failed. It uses only the contact's name and the company name, so it has nothing to do with profession or survey JSON changes. Usually transient on the provider's side.
 - **Quick check:** for the window of the failure, count `completeApplication` rows in `ActionLog` and `Application_Completed` events in `AuditEvents`. `ActionLog` does not record whether a call failed, so the difference is the number of calls that did not complete. Equal counts mean screening worked for everyone else in that window (dev, 2026-12-04: 2036 calls and 2036 events in 24 hours); many calls and few events mean the provider. Then rerun the purchase once after a few minutes. Do not use the public `checkSanctions` query as a smoke test: checked 2026-12-01 on dev and stage, it answers "Cannot return null for non-nullable field Query.checkSanctions" in 0.1 s without calling the provider (no resolver is registered for it), whether or not screening works.
-- **Class:** environment.
+- **Class:** environment
 - **Detail:** thrown in foxcom-forms-backend `src/context/complyAdvantage/API.ts` when the provider's `POST /searches` answers 400 or above. The handler does not log the status or the body, so the service logs do not say why.
 - **Recheck:** none possible: a provider outage can return at any time. Keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: cannot be checked (provider side). Dev that day: 2036 calls, 2036 completed.
 
 ## "Error sending TnC e-signature", then a blank page
 
 - **Where:** quote page, "Send for e-Signature" (foxcom-forms).
 - **Cause:** a backend failure behind a generic frontend error. Most often version-controller's `getVersionFromQuote` finds no `PolicyVersion` for the quote, or no workflow version covers today's date.
 - **Quick check:** look for a `PolicyVersion` with `data.quoteObjectId` equal to the quote; expect none when this is the cause.
-- **Class:** environment or product bug upstream of the test; never the test.
+- **Class:** environment
+- **Not this when:** the error started with a release that changed quote creation or the version controller: then it is a product bug upstream. It is never the test.
 - **Detail:** the chain is foxcom-forms `sendTnCESignature` → foxcom-payment-backend → foxden-version-controller `getVersionFromQuote`, which throws "No policy version found for quoteObjectId" (HTTP 200 with an `errors` array). The `PolicyVersion` for a quote is written when the quote is created, not at payment, so the fault is upstream of the click.
 - **Recheck:** `git grep "No policy version found for quoteObjectId"` in foxden-version-controller on the release branch. Still thrown: keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: `getVersionFromQuoteResolver.ts` still throws it.
 
 ## Every spec fails at its first email wait
 
 - **Signature:** "T&C link email was not found after 20 tries", or no "Welcome to Foxden Payment Portal" email, across specs and environments at once.
 - **Cause:** the shared Mailtrap account's monthly limit is spent; the app did send the mail.
 - **Quick check:** an SMTP send to the sandbox answers `535 5.7.0 The email limit is reached`. Deleting messages does not help.
-- **Class:** environment. Fall back to the Gmail reader until the account owner resets it.
+- **Class:** environment
 - **Detail:** the app's audit still shows `sendApplicationGroupEmail` with `emailSent: true`. Only the account owner can see the usage or reset it. First seen 2026-11-06, after a dev billing job sent several hundred reminder emails.
 - **Recheck:** none possible: the limit is monthly and on the provider's side. Keep while the suites read mail from Mailtrap.
+- **Checked:** 2026-12-04 on `release-6.13.0`: cannot be checked (provider side).
 
 ## Cypress: selfserve `/terms` sits on the loading screen for about 60 seconds
 
 - **Where:** foxden-e2e-testing, any step soon after a fresh selfserve page load (OTP, DocuSign).
 - **Cause:** Auth0 silent authentication cannot complete under Cypress and only gives up at its 60 second timeout. Real browsers are not affected.
 - **Quick check:** the step passes with a 90 second timeout (180 for the DocuSign step).
-- **Class:** test code. No intercept can fix it.
+- **Class:** test code
 - **Detail:** foxcom-payment-frontend's `ApolloApp` waits for Auth0's `getTokenSilently()` before it renders. Under Cypress with `chromeWebSecurity: false` the reply from the hidden iframe arrives with the wrong origin and is ignored. The error is swallowed, so nothing shows in the test output. Each fresh page load with an empty token cache waits again.
 - **Recheck:** in foxcom-payment-frontend on the release branch, read `src/auth/localAuth0CacheOptions.ts`. When it handles `window.Cypress` and that release is on dev, the stall is fixed: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: `localAuth0CacheOptions.ts` has no handling for Cypress.
 
 ## `cypress run` dies with "cachedDataRejected" or "bad option: --no-sandbox"
 
 - **Where:** running Cypress from the shell of Claude Code's VS Code extension.
 - **Cause:** that shell exports `ELECTRON_RUN_AS_NODE=1`, so the Cypress binary runs as plain Node.
 - **Quick check:** `unset ELECTRON_RUN_AS_NODE` and run again.
-- **Class:** test setup.
+- **Class:** test setup
 - **Recheck:** `echo $ELECTRON_RUN_AS_NODE` in Claude Code's shell. Empty: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: the variable was empty in the shell of this review. Proposed for deletion; waiting for a yes.
 
 ## `yarn: command not found`, or a pre-commit hook fails to find node
 
 - **Where:** any repo, from Claude Code's shell, on a machine where node comes from nvm.
 - **Cause:** the shell does not load nvm, so node is not on the PATH.
 - **Quick check:** `source ~/.nvm/nvm.sh`, or put the node version's `bin` folder first on the PATH, then run again.
-- **Class:** test setup.
+- **Class:** test setup
 - **Recheck:** `which node` in a fresh Claude Code shell. Found: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: `which node` finds nothing in a fresh shell.
 
 ## Jest: "Instance Exited before being ready"
 
 - **Where:** foxcom-forms-backend and foxcom-payment-backend unit tests.
 - **Cause:** the in-memory Mongo version is not pinned when Jest is started directly. `yarn test` and CI pin it (checked on `release-6.13.0`, 2026-12-01); `npx jest <files>` does not.
 - **Quick check:** `MONGOMS_VERSION=8.0.26 npx jest <files> --coverage=false`.
-- **Class:** test setup.
+- **Class:** test setup
 - **Detail:** foxcom-forms needs `CI=true yarn test --watchAll=false <file>`; plain `npx jest` there fails to parse TypeScript.
 - **Recheck:** run `npx jest <one small test file>` in foxcom-forms-backend without the variable. It starts: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true by the config: the version is pinned only in the `test` script and in CI. Jest was not run for this review.
 
 ## A profession "cannot get a quote" and goes to the broker flow
 
 - **Where:** all-profession quote runs, or a report that professions are missing from the eligible list.
 - **Cause:** usually intended. `9999_*` codes are broker professions, and some `9219_*` codes are listed as ineligible on purpose (survey-json #598).
 - **Quick check:** look for the code in the `ProfessionIneligible` trigger of the country's `biz_coverage` file, and in the master profession list.
-- **Class:** not a bug, unless the code is in neither the eligible nor the ineligible list.
+- **Class:** expected behaviour
+- **Not this when:** the code is in neither the eligible nor the ineligible list: then it is a product bug.
 - **Detail:** eight coaching, training, tutoring and assistant professions have been broker on purpose since NCP-5247 (survey-json #598). NCP-5632 reported them as missing; the one real gap, Sports Photographers, was fixed in survey-json #613, which also added a test that every `9219_*` picker code is routed.
 - **Recheck:** the `ProfessionIneligible` trigger in the country's `biz_coverage` file in foxden-survey-json still lists professions. It does: keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: both `biz_coverage` files have the `ProfessionIneligible` triggers.
 
 ## A survey JSON edit has no effect on dev or stage
 
 - **Cause:** survey JSONs are served from S3, so a repo edit does nothing until it is deployed. Locally, only forms-backend has an override.
 - **Quick check:** compare the S3 copy's content with the repo file.
-- **Class:** environment.
-- **Detail:** the backends read the bucket named by `SURVEYJSON_S3_BUCKETNAME` (foxcom-forms-backend `src/utils/surveyjs/getSurveyJSON.ts`, and the same in rating-quoting). Frontend code edits do hot-reload; the JSON does not.
-- **Recheck:** `getSurveyJSON.ts` in foxcom-forms-backend still reads `SURVEYJSON_S3_BUCKETNAME`. It does: keep.
+- **Class:** environment
+- **Detail:** the backends read the bucket named by `SURVEYJSON_S3_BUCKETNAME` (foxcom-forms-backend `src/utils/surveyjs/getFirstJsonFileName.ts` and `getSurveyJSON.ts`, and the same in rating-quoting). Frontend code edits do hot-reload; the JSON does not.
+- **Recheck:** foxcom-forms-backend still reads `SURVEYJSON_S3_BUCKETNAME` under `src/utils/surveyjs/`. It does: keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: the bucket is read in `src/utils/surveyjs/getFirstJsonFileName.ts`.
 
 ## A question the customer never saw appears answered on the quote PDF
 
 - **Cause:** a question inside a hidden panel keeps its `defaultValue`; SurveyJS does not treat a hidden panel's children as invisible, and the new-application flow does not strip them.
 - **Quick check:** find the question's panel `visibleIf` and its `defaultValue` in the survey JSON.
-- **Class:** product bug (known).
+- **Class:** product bug (known)
 - **Detail:** first seen with the Canada `eCommerce` panel ("Are 100% of your sales generated online?") on a photographer's quote. In foxcom-forms the resume flow strips these answers with `isInsideHiddenConditionalPanel`; the new-application flow (`Commercial.tsx`) only sets `clearInvisibleValues`, which relies on `question.isVisible`.
 - **Recheck:** in foxcom-forms on the release branch, `Commercial.tsx` strips hidden-panel answers (it calls `isInsideHiddenConditionalPanel`, or the like). It does, and the release is on dev: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: `src/pages/Commercial/Commercial.tsx` only sets `clearInvisibleValues`.
 
 ## Installment charged and booked, but no installment marked paid
 
 - **Cause:** the billing cycle was reset within 3 days of an installment that is already paid; the backend matches the invoice to that one and settles nothing (NCP-5620).
 - **Quick check:** the policy has a paid installment dated within 3 days of the charge.
 - **Still there in 6.13.0** (checked 2026-12-01): `selectInstallmentToSettle` picks the installment within 3 days of the invoice's period without looking at `isPaid`.
-- **Class:** test procedure. Use another policy, or wait.
+- **Class:** test setup
+- **Not this when:** the policy has no paid installment within 3 days of the charge: then it is not this. The product behaviour behind it is known (NCP-5620).
 - **Recheck:** `selectInstallmentToSettle` on the release branch. When it skips installments with `isPaid` true, and the release is on dev: delete. Update the "Still there in" line either way.
-
-## DocuSign rejects one tab's link as expired (`ttl_expired`) when Terms is open in two tabs
-
-- **Where:** two opens of the Terms page for one application group, most often at the same instant. On stage with 6.13.0, 4 of 6 same-instant runs.
-- **Cause:** DocuSign accepts one of two links to the same envelope. Since NCP-6076 (payment-backend #2366) the rejected tab goes back to Terms, gets a new link and reaches payment.
-- **Quick check:** both tabs reach payment and both owner records are signed. A tab that lands on the quote page is the failure.
-- **Class:** not a bug when the tab recovers; product bug when it lands on the quote page.
-- **Source:** `release-tests` repo, `tnc/README.md` and `tnc/reports/2026-11-30-stage-6.13.0.md`
-- **Recheck:** none possible for DocuSign's side. Check that the recovery from NCP-6076 is still in foxcom-payment-backend (`git grep ttl_expired`). Keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: the period match in `selectInstallmentToSettle` does not look at `isPaid`.
 
 ## A few T&C signing jobs stay pending or fail inside one short window
 
@@ -113,47 +157,54 @@ Add an entry through a pull request. Delete an entry once its fix is on dev.
 - **Cause:** the environment was unstable for some minutes. Seen so far: Mongo had no primary (`MongoServerSelectionError`, `ReplicaSetNoPrimary`), so the `glTnC` Lambda crashed at start; and the version controller answered with a non-JSON body ("Unexpected non-whitespace character after JSON at position 3"). `glTnC` and `eoTnC` run with `maximumRetryAttempts: 0` and no dead-letter queue (still so on `release-6.13.0`, checked 2026-12-04), so a Lambda that crashes at start publishes no failure and its job stays pending.
 - **Quick check:** the jobs that did not complete all fall inside one window of a few minutes, and the same profession and state completed in other jobs before and after. Failures spread over the day, or one combination that always fails, are not this.
 - **Since then:** a failed attempt is retried by the Terms page, up to 3 attempts (NCP-6035), and a timed-out job is recorded as failed (NCP-6034), both merged 2026-11-20. shared-lib 3.32.0 raised the Mongo server selection timeout from 6 to 15 seconds (NCP-6092). A job whose Lambda crashed at start is still only closed while the page is polling.
-- **Class:** environment. The Lambda logs are in the AWS account that also holds production: Claude does not read them; ask the user to.
+- **Class:** environment
 - **Recheck:** `maximumRetryAttempts` for `glTnC` and `eoTnC` in foxcom-payment-backend `serverless.yml` on the release branch. Still 0 and no dead-letter queue: keep, and update the "checked" date. Retries or a queue added, and on dev: rewrite the entry for what is left.
+- **Checked:** 2026-12-04 on `release-6.13.0`: still true: `maximumRetryAttempts: 0` for `glTnC` and `eoTnC`, no dead-letter queue.
 
 ## A broker spec fails at the broker portal login
 
 - **Where:** foxden-e2e-testing-playwright, any spec that uses the saved broker session (broker new business, endorsements, cancellations, ERP, renewal).
 - **Cause:** the saved session in `.auth/broker-<env>.json` has expired.
 - **Quick check:** `TEST_ENV=<env> yarn broker:auth` (a person signs in), then rerun.
-- **Class:** test setup.
+- **Class:** test setup
 - **Recheck:** none needed: sessions always expire. Keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: cannot be checked: sessions always expire.
 
 ## Local: every purchase fails at payment, the backend rejects the Stripe webhook
 
 - **Signature:** signature verification errors on the webhook in the local payment backend's output; or no webhook arrives at all.
 - **Cause:** the local Stripe CLI listener is logged out, or it restarted with a new signing secret that the backend's local config does not have.
 - **Quick check:** `stripe listen` is running and signed in for the account (US or CA), and its signing secret matches the local override.
-- **Class:** test setup, local only.
+- **Class:** test setup
 - **Recheck:** none needed: local setup. Keep.
+- **Checked:** 2026-12-04 on `release-6.13.0`: cannot be checked: local setup.
 
 ## GL add-coverage endorsement: the email attaches E&O documents
 
 - **Where:** `us-multi-lob-endorsement-gl-add-coverage.spec.ts`, the endorsement email.
 - **Cause:** a known product issue outside T&C signing.
 - **Quick check:** the signing itself completed (the job is `completed` and the owner is signed).
-- **Class:** product bug (known); not a signing failure.
+- **Class:** product bug (known)
+- **Not this when:** the signing job is not `completed` or the owner is not signed: then it is a signing failure.
 - **Source:** `release-tests` repo, `tnc/README.md`
 - **Recheck:** cannot be checked from the code alone. Run the spec's email check on dev, or ask whether the issue has a ticket that is closed. Not checked: keep and say so.
+- **Checked:** 2026-12-04 on `release-6.13.0`: not checked: it needs a run of the spec.
 
 ## Release 6.13.0: PDF comparison reports "POLICY NUMBER:" lines on GL form pages
 
 - **Where:** `tnc-compare-stage-release.spec.ts`, 6.13.0 documents against documents from before the release (28 of 154 on stage, 2026-11-30).
 - **Cause:** 6.13.0 prints "POLICY NUMBER:" on some GL form pages. Believed to be MET-525. Status: Eric asked on 2026-12-01 to confirm it is intended; not confirmed yet.
 - **Quick check:** the difference is only that line, on a GL form page; the T&C wording is the same.
-- **Class:** not caused by our change. Other patterns seen in the same comparison and not T&C wording: a Texas GL + E&O page break moved (8), Florida street address without its number (4, stored that way in the Cypress run's data). Drop this entry once the next release is the baseline.
+- **Class:** not caused by our change
 - **Source:** `release-tests` repo, `tnc/reports/2026-11-30-stage-6.13.0.md`
 - **Recheck:** this entry is for one release. The release under test is later than 6.13.0 and the comparison baseline is 6.13.0 or later: delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: keep: 6.13.0 is still the release under test.
 
 ## Release 6.13.0: a purchase spec fails at the first date field on the forms page
 
 - **Where:** any purchase or renewal spec on an environment with 6.13.0, run from test code older than the release.
 - **Cause:** 6.13.0 has a new date picker ("Choose date" button) and renamed dropdowns on the forms page.
 - **Quick check:** Playwright: `CustomerInfoPage.ts` and `canadaFlow.ts` in foxden-e2e-testing-playwright (branch `hester-dev`) handle both pickers. Cypress: the fix is e2e-testing #311 (MET-544); the branch under test must contain it.
-- **Class:** test code.
+- **Class:** test code
 - **Recheck:** this entry is for one release. Every environment has 6.13.0 or later, and the test code that handles the new picker is on the branch the team runs (Playwright), and e2e-testing #311 is merged (Cypress): delete.
+- **Checked:** 2026-12-04 on `release-6.13.0`: keep: e2e-testing #311 was merged to master on 2026-11-30 (Cypress); the Playwright handling is on `hester-dev` only.
