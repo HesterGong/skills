@@ -23,4 +23,30 @@ Claude Code runs the copies under `~/.claude/skills/`, so an edit there needs co
 
 `triage` appends to its own `known-causes.md`, so link it instead of copying (`ln -s "$PWD/triage" ~/.claude/skills/triage`); `profession` and `release-tests` are linked the same way.
 
-`standup` has no machine-specific paths: it reads `~/.claude/standup.json` (repos folder, notes folder, `autoPush`) and asks for the two folders on its first run. The other skills still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
+The other skills (`meet`, `triage`, `profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere. `standup` does not: see below.
+
+## standup settings
+
+`standup` has no machine-specific paths. It reads its settings from `~/.claude/standup.json`, a file on your own machine that is not part of this repo:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/your/work/repos",
+  "notesDir": "/path/to/the/folder/for/your/standup/notes",
+  "autoPush": false
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `reposDir` | The folder whose sub-folders are the git repos you work in. The skill reads today's commits and pull requests from them. |
+| `notesDir` | Where the standup files go, one `YYYY-MM-DD.md` per standup. It does not have to be in a git repo. |
+| `autoPush` | `false` (default): the skill only writes the file. `true`: it also commits and pushes each changed standup file without asking, so turn it on only when `notesDir` is in a repo of your own. |
+
+You do not have to create the file by hand: on the first `/standup` the skill asks for the two folders and writes it, with `autoPush` off.
+
+What it needs:
+
+- `gh`, signed in, for pull requests.
+- `git config user.email` set to the address on your commits: the skill uses it to find your work.
+- The Atlassian connector, for ticket status. Without it the skill carries on and says Jira was skipped.
