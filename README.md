@@ -8,7 +8,7 @@ Personal Claude Code skills. Each folder holds one skill as a `SKILL.md`.
 | `standup` | `/standup` | Records the day's work into standup notes and produces the spoken version. Reads ticket status from Jira through the Atlassian connector (read-only). |
 | `triage` | `/triage <error or failing test>` | Checks an error or failing e2e test against `known-causes.md`, investigates when nothing matches, and records new recurring causes. |
 | `profession` | `/profession` | Checklist for adding, re-routing, re-coding or renaming a profession across the survey JSON, the mapper copies and the agent filter. |
-| `release-tests` | `/release-tests`, `/release-tests <stream>`, `/release-tests all` | Lists the per-release tests (T&C signing, Optional ERP, renewal, installment, load), runs one stream, or with `all` every stream each release needs, on dev or stage, and records a report per run in the [release-tests](https://github.com/HesterGong/release-tests) repo. |
+| `release-tests` | `/release-tests`, `/release-tests <stream>`, `/release-tests all` | Lists the per-release tests (T&C signing, Optional ERP, renewal, installment, load), runs one stream, or with `all` every stream each release needs, on dev or stage, records a report per run in the [release-tests](https://github.com/HesterGong/release-tests) repo, and writes or updates one results doc (Claude Doc) per release for the team. |
 
 ## Install
 

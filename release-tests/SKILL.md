@@ -1,15 +1,15 @@
 ---
 name: release-tests
-description: Hester's per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. Modes - list, <stream> (run only that one), all (every stream each release needs), record, status.
+description: Hester's per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. After each run it records a report and writes or updates the release's results doc for the team. Modes - list, <stream> (run only that one), all (every stream each release needs), record, doc, status.
 ---
 
 # Release tests
 
-Three jobs: **list** the tests, **run** them, **record** the results. The guides, run scripts and reports live in the GitHub repo [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (one folder per stream). Work in its local clone: look for a `release-tests` folder next to the test repos, and clone the repo there if there is none. The test code lives in `foxden-e2e-testing-playwright` (branch `hester-dev`) and `foxden-e2e-testing` (Cypress renewal). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
+Four jobs: **list** the tests, **run** them, **record** the results, and write the **results doc** for the team. The guides, run scripts and reports live in the GitHub repo [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (one folder per stream). Work in its local clone: look for a `release-tests` folder next to the test repos, and clone the repo there if there is none. The test code lives in `foxden-e2e-testing-playwright` (branch `hester-dev`) and `foxden-e2e-testing` (Cypress renewal). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
 
 Dev and stage only. Never production, a prod URL, a prod database or the `foxquilt-prod` AWS profile.
 
-Arguments: `/release-tests [list | <stream> [dev|stage] | all [dev|stage] | record | status]`. No argument means `list`.
+Arguments: `/release-tests [list | <stream> [dev|stage] | all [dev|stage] | record | doc | status]`. No argument means `list`.
 
 - `all` runs every stream marked "Yes" under "Per release?" in the Streams table, and only those: today `erp`, `renewal` and `installment`, with `nightly` read the next morning. Streams marked for one release only (`tnc`, `load`) are left out of `all`; they run when named (`/release-tests all tnc`, or `/release-tests tnc`). The preflight line lists what `all` will run and what it leaves out.
 - A stream name alone is the short form of run: `/release-tests renewal` runs only renewal, then records it. Several names run only those: `/release-tests renewal installment`.
@@ -36,7 +36,7 @@ Print one table: stream, cases, time, per release or not, and the last run (newe
 
 ## run (`<stream>` or `all`)
 
-Run only what was named. After the run ends, do **record** for it without being asked.
+Run only what was named. After the run ends, do **record** for it, then **results doc**, without being asked.
 
 1. **Preflight**, and say the result before starting:
    - Which release is on the environment. Check that `release-<version>` branches exist and are deployed there; if that cannot be read, ask the user for the version.
@@ -67,7 +67,38 @@ Rules:
 - Only what was observed. A case that did not run is "not run", with the reason.
 - Facts and ids, no narrative. No secrets, tokens or passwords.
 - Tell the user which files were written. Commit only when asked; never push unless asked in that turn.
-- A results page for the team (Claude Doc) is made only when the user asks for one.
+
+## results doc (`doc`)
+
+One Claude Doc per release and environment, for the team: every release test done on this release, all streams in one doc, and what the result was. It is not one doc per stream. It is written after every run, once **record** is done, and `/release-tests doc` writes or updates it from the reports without running anything.
+
+The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: test results for release 6.13.0](https://claude.ai/artifact/SS1SXjcdMNgeoGtv39kQCG). Read it once before writing a new one. That doc is built around T&C signing, because that was the release's main change; a new doc gives every stream the same weight and is titled for the release, not for one stream.
+
+**One doc per release, updated, never a second one.**
+
+1. Look in `results-docs.md` at the root of the `release-tests` repo for a row with this release and environment. A row there: update that doc. No row: create the doc, then add the row (release, environment, date, link). Add the same link as a "Results doc" line in the header of each stream report it covers.
+2. A stream that ran later (another stream the same day, a rerun, `nightly` the next morning) goes into the same doc: add or replace its section, then correct the Summary sentence and table so the totals match.
+3. The source is the reports in `<stream>/reports/` for this release and environment, nothing else. Every number in the doc is a number from a report.
+
+**Shape.**
+
+- Title: `Release <version> on <env>: test results`. Under it, the date of the run and the author.
+- `## Summary`: first, one sentence with the answer: how many cases, how many passed, which release, which environment, which day. Then one table: stream, cases, passed, with a row for every stream the release needs (also the ones not run yet, marked so) and a total. Then at most four bullets for what the table cannot say (documents compared, jobs counted, a known difference). Then, in one sentence each, anything skipped or not run and why.
+- One `##` section per stream that ran, in the order `tnc`, `erp`, `renewal`, `installment`, `load`, `nightly`. Each starts with one sentence that gives its result, then a table with a row per case (case, what it checks, result), then what was not run and why.
+- A fix that the release claims (a ticket): say in the section what was checked for it and what could only be covered by unit tests.
+- A failure or an odd result gets its own short `###` section: what was seen, the class from `triage`, what is known, what is not, who has to act.
+- A stream that the release needs and that has not run yet: a section with one line, "Not run yet", and when it is due (for `nightly`, the next morning). The doc is complete only when every stream marked "Yes" under "Per release?" has a result; until then the Summary sentence says which streams are still to come.
+- Release-specific checks that are not a stream (a ticket verified by hand or by a one-off test, such as a payment or HubSpot check) go in a last section, `## Other checks for this release`, with the same rules.
+
+**Writing.** The readers are developers, QA and the product manager; many read it in a second language.
+
+- Lead each section with the result. Plain words, short sentences, one fact per sentence.
+- Policy numbers and ticket keys where a reader may want to look one up. Job keys, Mongo ids, Stripe ids and UTC timestamps stay in the reports; the doc says the reports hold them.
+- Say what was not checked as plainly as what was. "Passed" means it ran and was observed to pass.
+- No test-code failures that were fixed and rerun, and no differences the release did not cause, except as one line under "known differences" when a reader would otherwise ask.
+- No secrets, no customer data, no connection strings.
+
+**How.** Use the Claude Docs connector: create the doc with its title and one pending block per section, then fill each section. The doc starts private; give the user the link in the reply and let the user share it. Connector missing or refused: say so in one line, and leave the reports as the result. Never publish the results anywhere else.
 
 ## status
 
@@ -75,4 +106,4 @@ For a run in progress or just finished: read the newest `summary.txt` under `~/.
 
 ## Reply
 
-Lead with the totals and anything that failed. Give paths to logs and reports; keep log text out of the reply.
+Lead with the totals and anything that failed. Give paths to logs and reports and the link to the results doc; keep log text out of the reply.
