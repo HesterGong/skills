@@ -38,14 +38,16 @@ If the file is missing, ask the user for `reposDir` in one message, write the fi
 
 `scripts/mongo-read.js` in this folder is the one way to read Mongo for a triage. It is read-only, takes `dev` or `stage` and nothing else, loads the connection settings itself from the e2e repo's `.env`, and never prints them.
 
+The script is at `scripts/mongo-read.js` under this skill's base directory, which Claude Code states at the top of the skill when it loads it (usually `~/.claude/skills/triage`). Run it from there, with `cd` and `source` in the same command as `node`:
+
 ```bash
-node scripts/mongo-read.js dev keys ActionLog
+cd <this skill's base directory> && source ~/.nvm/nvm.sh 2>/dev/null; node scripts/mongo-read.js dev keys ActionLog
 node scripts/mongo-read.js dev count ActionLog '{"actionName":"completeApplication","startTime":{"$gte":{"$hoursAgo":24}}}'
 node scripts/mongo-read.js stage find AuditEvents '{"eventType":"Application_Completed"}' 3 '{"eventType":1,"timestamp":1}'
 ```
 
 - `keys` prints the field names and types of the newest document: use it before a query on a collection you do not know.
-- In a filter, a time is `{"$hoursAgo": 24}` or `{"$date": "2026-12-04T10:00:00Z"}`, an id is `{"$oid": "..."}`.
+- In a filter, a time is `{"$hoursAgo": 24}` (7 days is 168) or `{"$date": "2026-12-04T10:00:00Z"}`, an id is `{"$oid": "..."}`.
 - When `node` is not found, `source ~/.nvm/nvm.sh` first (a known cause).
 - When the script says the `.env` or a variable is missing, tell the user which setting to add (`e2eRepo` or `mongoEnv`); do not look for the connection settings another way.
 - A question the script cannot answer (an aggregation, a join): write a script beside it in the same style, read-only, printing no connection settings. Do not use `mongosh` with the URL on the command line.
@@ -54,7 +56,7 @@ node scripts/mongo-read.js stage find AuditEvents '{"eventType":"Application_Com
 
 Read `known-causes.md` in this folder and compare the input with each signature. Many failures here look like a bug in the change under test and are an environment or test problem.
 
-- On a match, do not stop at the label: run that entry's quick check and report its result. A match with a failing check is not a match.
+- On a match, do not stop at the label: run that entry's quick check and report its result. When the check contradicts the entry (it shows another cause), it is not a match: go on to section 2. When the check only fails to confirm it (nothing wrong is visible now), keep the entry's class, say "not confirmed", and do what the entry says for that case.
 - The input gives no environment or time (a bare error string): run the check for dev and stage over the last 24 hours and 7 days, say that this was assumed, and ask for the environment, the time and the spec only if the check cannot settle it. Lead the report with the entry's class and say whether the check confirmed it.
 - Each entry carries its own detail. Read the whole entry before explaining the cause.
 

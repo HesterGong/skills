@@ -29,14 +29,17 @@ const [env, mode, collection, filterText = '{}', limitText = '5', projectionText
 if (!['dev', 'stage'].includes(env)) fail('First argument: dev or stage. Production is never read.');
 if (!['count', 'find', 'keys'].includes(mode) || !collection) fail('Usage: mongo-read.js <dev|stage> <count|find|keys> <collection> [filter] [limit] [projection]');
 
+// Where the e2e repo is comes from the user's settings file, not from this script.
 const settingsFile = path.join(os.homedir(), '.claude', 'triage.json');
 if (!fs.existsSync(settingsFile)) fail(`No settings file at ${settingsFile}. Run /triage once; it asks for the folders.`);
 const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+// The .env is the one at the root of that e2e repo.
 const repo = settings.e2eRepo || path.join(settings.reposDir || '', 'foxden-e2e-testing-playwright');
 const envFile = path.join(repo, '.env');
 if (!fs.existsSync(envFile)) fail(`No .env in ${repo}. Set "e2eRepo" in ${settingsFile} to the e2e repo that has one.`);
 
 const names = { dev: ['MONGO_URL', 'MONGO_DB'], stage: ['STAGE_MONGO_URL', 'STAGE_MONGO_DB'], ...(settings.mongoEnv || {}) }[env];
+// Both packages are loaded from the e2e repo, so this repo needs no install.
 let dotenv, mongodb;
 try {
   dotenv = require(path.join(repo, 'node_modules', 'dotenv'));
@@ -44,6 +47,7 @@ try {
 } catch (error) {
   fail(`The e2e repo at ${repo} has no installed "dotenv" and "mongodb" packages. Run its install first.`);
 }
+// Read the file without loading it into the environment; only the two variables below are used.
 const values = dotenv.parse(fs.readFileSync(envFile));
 const [url, dbName] = names.map((name) => values[name]);
 if (!url || !dbName) fail(`${names.join(' or ')} is not set in ${envFile}. Set "mongoEnv" in ${settingsFile} to the names your .env uses.`);
