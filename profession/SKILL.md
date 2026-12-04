@@ -5,19 +5,44 @@ description: Add, re-route, re-code or rename a profession on the Foxquilt stack
 
 # Profession changes
 
-A profession change is a set of parallel edits across up to six repos under `/home/hestergong/Desktop/repos`. Missing one list produces a profession that can be picked and then fails later. Work through the steps in order and finish with the report.
+A profession change is a set of parallel edits across up to six repos under `reposDir`. Missing one list produces a profession that can be picked and then fails later. Work through the steps in order and finish with the report.
 
-Background, read when a step is unclear:
+## Rules
 
-- `/home/hestergong/Desktop/helpers/underwriting/04-professions/how-profession-codes-work.md`
-- `/home/hestergong/Desktop/helpers/underwriting/04-professions/EO-integration-plan.md`
+- Local, dev and stage only. Never production, a prod URL or a prod database.
+- Edit only source files. Never edit generated files or the files of an already published survey version.
+- Commit when asked. Never push, open a PR, merge or approve without being asked in that turn.
+- No carrier names or carrier codes in any new key or identifier (the profession code prefix is the one existing exception, see step 2).
+
+## Settings
+
+Read `~/.claude/profession.json` first:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/the/work/repos",
+  "masterListDir": "/path/to/the/folder/with/the/master/profession/list"
+}
+```
+
+- `reposDir`: the folder whose sub-folders are the repos named below (`foxden-survey-json`, `foxcom-forms`, `foxcom-forms-backend`, `foxden-rating-quoting-backend`, `foxden-policy-document-backend`, `foxcom-payment-backend`).
+- `masterListDir`: optional; the folder that holds the newest `FoxdenProfessionList` CSV from product and, for EO work, the class question map (`questionList/ClassQuestionMap.csv`). Without it, ask the user for the profession's row (ISO class, GL and EO routing, countries) instead of guessing.
+
+If the file is missing, ask the user for `reposDir` in one message, write the file, and carry on. Never guess a folder.
+
+## Background
+
+Read when a step is unclear:
+
+- `reference/how-profession-codes-work.md` in this folder: picker to market code to ISO class to rating.
+- `reference/EO-local-e2e-runbook.md` in this folder: how to walk a profession through the flow on a local stack.
 - `foxden-survey-json/CLAUDE.md`
 
 The trigger positions quoted in older notes move as the files change. Find each list by what it sets (`MunichProduct`, `Broker`, `ProfessionIneligible`, the "Profession not eligible for quote" reason), never by index.
 
 ## 1. Pin down the request
 
-Read the ticket (Jira through the Atlassian connector, read-only) and the profession's row in the master list (`helpers/underwriting/04-professions/`, newest `FoxdenProfessionList` CSV). Settle each of these before editing; ask the user for any the two sources leave open or disagree on:
+Read the ticket (Jira through the Atlassian connector, read-only) and the profession's row in the master list (the newest `FoxdenProfessionList` CSV in `masterListDir`). Settle each of these before editing; ask the user for any the two sources leave open or disagree on:
 
 - **Which case:** new Foxden profession, new broker profession, broker to Foxden (a re-code), Foxden to broker, a label change, or an EO eligibility change.
 - **GL and EO, separately:** Foxden GL or broker GL; Foxden EO (the EO line of business), GL with the E&O endorsement, or broker EO. These three EO experiences are mutually exclusive. Broker is set per application, so "broker GL with Foxden EO" cannot be represented.
@@ -52,7 +77,7 @@ Edit the current version in place unless the user asks for a new version; a new 
 | same | broker: add to the `ProfessionIneligible` list. In the US, `9999` codes route by substring and need no entry; a `9219` code routed to broker needs one |
 | same | broker with a `9219` code: also add to the "Profession not eligible for quote" reason list, or the application declines with no reason |
 | `USA_biz_coverage` | Foxden EO: add to the EO card gate and remove from the E&O endorsement lists |
-| `USA_EO` | Foxden EO: add the code to each question panel's gate, by the class's question list (`04-professions/questionList/ClassQuestionMap.csv`) |
+| `USA_EO` | Foxden EO: add the code to each question panel's gate, by the class's question list (`questionList/ClassQuestionMap.csv` in `masterListDir`) |
 | `USA_GL`, `CA_GL` | only when the ISO class has work-activity gates; copy a neighbour of the same class |
 
 The surest way to find every list is to pick an existing profession with the same routing and search for its code: the new code belongs everywhere that one appears.
@@ -80,10 +105,10 @@ Keep CRLF line endings; the policy-document copy has no trailing newline. Fill b
 
 ## 6. Verify
 
-- `foxden-survey-json`: `yarn test`, `yarn validate`, `yarn guard` (node needs `export PATH=~/.nvm/versions/node/v22.17.0/bin:$PATH`). The suite includes a test that every `9219` picker code is routed.
+- `foxden-survey-json`: `yarn test`, `yarn validate`, `yarn guard` (when node is not found, `source ~/.nvm/nvm.sh` first). The suite includes a test that every `9219` picker code is routed.
 - Search all repos for the code: it appears in every list its neighbour appears in. For a re-code, the old code is gone from current files.
 - The four mapper diffs are the same line.
-- Local walk-through when the routing changed: pick the profession and confirm it reaches the expected flow (Foxden quote, EO card shown or not, broker page with a decline reason). `04-professions/EO-local-e2e-runbook.md` has the setup. Survey JSONs are served from S3 on dev and stage, so they show the change only after deploy.
+- Local walk-through when the routing changed: pick the profession and confirm it reaches the expected flow (Foxden quote, EO card shown or not, broker page with a decline reason). `reference/EO-local-e2e-runbook.md` has the setup. Survey JSONs are served from S3 on dev and stage, so they show the change only after deploy.
 
 ## 7. Branches and PRs
 

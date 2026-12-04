@@ -1,13 +1,56 @@
 ---
 name: release-tests
-description: Hester's per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. After each run it records a report and writes or updates the release's results doc for the team. Modes - list, <stream> (run only that one), all (every stream each release needs), record, doc, status.
+description: The per-release tests on the Foxquilt stack (T&C signing, Optional ERP, renewal, installment, load). Use when the user says /release-tests, "release tests", "run the release tests", "release test renewal" (or another stream name), "what do we test for a release", or asks to list, run or record release test results on dev or stage. After each run it records a report and writes or updates the release's results doc for the team. Modes - list, <stream> (run only that one), all (every stream each release needs), record, doc, status.
 ---
 
 # Release tests
 
-Four jobs: **list** the tests, **run** them, **record** the results, and write the **results doc** for the team. The guides, run scripts and reports live in the GitHub repo [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (one folder per stream). Work in its local clone: look for a `release-tests` folder next to the test repos, and clone the repo there if there is none. The test code lives in `foxden-e2e-testing-playwright` (branch `hester-dev`) and `foxden-e2e-testing` (Cypress renewal). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
+Four jobs: **list** the tests, **run** them, **record** the results, and write the **results doc** for the team. Where things are comes from the settings below: the guides and run scripts in `guidesDir` (one folder per stream), the reports in `reportsDir`, the test code in `playwrightRepo` (branch `playwrightBranch`) and `cypressRepo` (the Cypress renewal scenarios). Each stream's `README.md` is the source of truth for its cases, checks and commands: read it before running that stream, and update it when a stream changes.
 
-Dev and stage only. Never production, a prod URL, a prod database or the `foxquilt-prod` AWS profile.
+## Rules
+
+- Dev and stage only. Never production, a prod URL, a prod database or the `foxquilt-prod` AWS profile, and never the AWS account that holds production.
+- Never print a connection string, password or token, and never `source` an `.env` file into the shell: the test code loads it.
+- A login (broker portal, Stripe dashboard) is done by the person at the browser. Do not work around one.
+- Commit only when asked. Never push, merge or approve without being asked in that turn.
+
+## Settings
+
+Nothing about where the tests, scripts and reports live is fixed in this skill. Read `~/.claude/release-tests.json` first:
+
+```json
+{
+  "playwrightRepo": "/path/to/foxden-e2e-testing-playwright",
+  "playwrightBranch": "hester-dev",
+  "cypressRepo": "/path/to/foxden-e2e-testing",
+  "cypressBranch": "master",
+  "guidesDir": "/path/to/the/release-tests/clone",
+  "reportsDir": "/path/to/the/release-tests/clone",
+  "runLogDir": "~/.local/share/tnc-release-run"
+}
+```
+
+| Setting | What it is | When it is left out |
+|---|---|---|
+| `playwrightRepo` | The clone of the Playwright e2e repo that has the release tests. | `<reposDir>/foxden-e2e-testing-playwright` |
+| `playwrightBranch` | The branch of it that has the release tests. | `hester-dev` |
+| `cypressRepo` | The clone of the Cypress e2e repo (renewal scenarios). | `<reposDir>/foxden-e2e-testing` |
+| `cypressBranch` | The branch of it to run. | the repo's default branch |
+| `guidesDir` | The folder with one sub-folder per stream, each holding its `README.md` and its run script (`<stream>/run.sh`). | `releaseTestsDir` |
+| `reportsDir` | Where reports are read and written: `<reportsDir>/<stream>/reports/`. Also holds `results-docs.md`. | `guidesDir` |
+| `runLogDir` | Where a run's logs and `summary.txt` go. | `~/.local/share/tnc-release-run` |
+
+Older settings files have `reposDir` and `releaseTestsDir` only; they still work through the defaults above.
+
+Today the guides, scripts and reports are in one repo, [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (private: its owner gives access), and the Playwright tests are on branch `hester-dev`. When the tests move to the branch the team runs, or the guides and scripts move into the e2e repo, only this file changes.
+
+- A folder that a setting names does not exist: say which one and stop. Do not clone a private repo with someone else's access, and do not fall back to another folder.
+- The run scripts find the Playwright repo at `$HOME/Desktop/repos/foxden-e2e-testing-playwright` unless `E2E_REPO` is set: always start them with `E2E_REPO=<playwrightRepo>`.
+- Before a run, the repos must be on `playwrightBranch` and `cypressBranch`. On another branch: say so and ask; never switch a branch that has uncommitted changes.
+
+If the file is missing, ask the user for the folders in one message, write the file, and carry on. Never guess a folder.
+
+What a person needs before a first run, and the skill cannot give: access to the guides and reports, the two e2e repos with their `.env` filled in for dev and stage, a broker portal login, and a Stripe dashboard login for the US and the CA account.
 
 Arguments: `/release-tests [list | <stream> [dev|stage] | all [dev|stage] | record | doc | status]`. No argument means `list`.
 
@@ -32,7 +75,7 @@ The counts in this table are a summary. If a README disagrees, the README is rig
 
 ## list
 
-Print one table: stream, cases, time, per release or not, and the last run (the newest file in `<stream>/reports/` named `<date>-<env>-<release>.md`, with its environment, release and pass count read from the report's Summary). A report with a further suffix in its name (`...-6.13.0-payment-enhancements.md`) is an extra check for that release, not a run of the stream: name it in a line under the table. For `tnc`, a report's total may include the Optional ERP purchases, which the `erp` stream owns; say so when the count differs from the Cases column. Add the prerequisites that are missing right now, if cheap to check: `.auth/broker-<env>.json` and the Stripe session files in the test repo.
+Print one table: stream, cases, time, per release or not, and the last run (the newest file in `<reportsDir>/<stream>/reports/` named `<date>-<env>-<release>.md`, with its environment, release and pass count read from the report's Summary). A report with a further suffix in its name (`...-6.13.0-payment-enhancements.md`) is an extra check for that release, not a run of the stream: name it in a line under the table. For `tnc`, a report's total may include the Optional ERP purchases, which the `erp` stream owns; say so when the count differs from the Cases column. Add the prerequisites that are missing right now, if cheap to check: `.auth/broker-<env>.json` and the Stripe session files in `playwrightRepo`.
 
 ## run (`<stream>` or `all`)
 
@@ -40,11 +83,11 @@ Run only what was named. After the run ends, do **record** for it, then **result
 
 1. **Preflight**, and say the result before starting:
    - Which release is on the environment. Check that `release-<version>` branches exist and are deployed there; if that cannot be read, ask the user for the version.
-   - The test repos are on the right branch, and what is uncommitted (it goes into the report header).
+   - The test repos are on `playwrightBranch` and `cypressBranch`, and what is uncommitted (it goes into the report header).
    - Known causes: run the `triage` skill with `review <version>` once per release and environment, so that the list this run's failures are matched against is current. Skip it when it was already done for this release (the "Last review" line above the index in `known-causes.md` names this release). Report its table in two or three lines: how many entries are still true, which are proposed for deletion. Do not wait for the user's answer on the deletions before starting the run.
    - Sessions: `TEST_ENV=<env> yarn broker:auth`, `yarn stripe:auth` and `STRIPE_ACCOUNT=CA yarn stripe:auth` need a person at the browser. Ask the user to do them; do not work around a login.
    - For `installment` back-compatibility: the pair to bill is in the newest `installment/reports/` file.
-2. **Start** the stream's script or command with `run_in_background`, from the `release-tests` repo. `unset ELECTRON_RUN_AS_NODE` before Cypress. Logs and `summary.txt` go to `~/.local/share/tnc-release-run/<time>-<env>[-stream]/`.
+2. **Start** the stream's script or command with `run_in_background`, from `guidesDir`, with `E2E_REPO=<playwrightRepo>`. `unset ELECTRON_RUN_AS_NODE` before Cypress. Logs and `summary.txt` go to `<runLogDir>/<time>-<env>[-stream]/`.
 3. **Order for `all`**: `erp`, `renewal` and `installment` may run side by side in separate shells. `nightly` cannot run in the same session: after the others end, tell the user it is due the next morning and what command to give (`/release-tests nightly`). When `tnc` is named too, it goes first (its first test proves the event bus works; if it fails, stop and report). When `load` is named, it runs alone, last, when nothing else is using the environment.
 4. **While it runs**: read `summary.txt`, not the full logs. Do not poll in a loop; the background task notifies when it ends.
 5. **On a failure**: run the `triage` skill on it before anything else. Then:
@@ -55,7 +98,7 @@ Run only what was named. After the run ends, do **record** for it, then **result
 
 ## record
 
-Write `<stream>/reports/<run date>-<env>-<release>.md` in the `release-tests` repo, one file per stream per run. Follow the newest report in that folder for shape:
+Write `<reportsDir>/<stream>/reports/<run date>-<env>-<release>.md`, one file per stream per run. Follow the newest report in that folder for shape:
 
 1. Title and a header paragraph: what ran, environment, database name, test repo branch and commit, start time in UTC.
 2. `## Summary`: one sentence with the totals, then a table of group, cases, passed.
@@ -77,9 +120,9 @@ The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: t
 
 **One doc per release, updated, never a second one.**
 
-1. Look in `results-docs.md` at the root of the `release-tests` repo for a row with this release and environment. A row there: update that doc. No row: create the doc, then add the row (release, environment, date, link). Add the same link as a "Results doc" line in the header of each stream report it covers.
+1. Look in `<reportsDir>/results-docs.md` for a row with this release and environment. A row there: update that doc. No row: create the doc, then add the row (release, environment, date, link). Add the same link as a "Results doc" line in the header of each stream report it covers.
 2. A stream that ran later (another stream the same day, a rerun, `nightly` the next morning) goes into the same doc: add or replace its section, then correct the Summary sentence and table so the totals match.
-3. The source is the reports in `<stream>/reports/` for this release and environment, nothing else. Every number in the doc is a number from a report.
+3. The source is the reports in `<reportsDir>/<stream>/reports/` for this release and environment, nothing else. Every number in the doc is a number from a report.
 
 **Shape.**
 
@@ -103,7 +146,7 @@ The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: t
 
 ## status
 
-For a run in progress or just finished: read the newest `summary.txt` under `~/.local/share/tnc-release-run/` (and `installment-runs/` in the test repo) and answer in a few lines: what passed, what failed, what is still running, what is not started.
+For a run in progress or just finished: read the newest `summary.txt` under `runLogDir` (and `installment-runs/` in `playwrightRepo`) and answer in a few lines: what passed, what failed, what is still running, what is not started.
 
 ## Reply
 

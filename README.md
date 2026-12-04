@@ -19,13 +19,15 @@ mkdir -p ~/.claude/skills
 ln -s "$PWD/standup" ~/.claude/skills/standup
 ln -s "$PWD/triage" ~/.claude/skills/triage
 ln -s "$PWD/meet" ~/.claude/skills/meet
+ln -s "$PWD/profession" ~/.claude/skills/profession
+ln -s "$PWD/release-tests" ~/.claude/skills/release-tests
 ```
 
 Link, do not copy: a `git pull` then updates the skills, and what a skill adds to its own files (`triage/known-causes.md`, `meet/corrections.md`) lands in your clone, ready for a pull request.
 
 Then type the command in Claude Code, for example `/standup`. On its first run a skill asks for the folders it needs and saves them in a settings file on your machine.
 
-`standup`, `triage` and `meet` have no machine-specific paths: each reads a small settings file on your own machine (see below). The other skills (`profession`, `release-tests`) still contain paths specific to one machine (`/home/hestergong/...`); change them before using those elsewhere.
+No skill has machine-specific paths: each reads a small settings file on your own machine (see below) and asks for the folders on its first run.
 
 ## standup settings
 
@@ -113,3 +115,57 @@ The skill reads `~/.claude/meet.json`, a file on your own machine that is not pa
 `meet/corrections.md` is the shared list of words Meet's captions get wrong (names, product terms). Add a line through a pull request when a new one keeps coming up.
 
 Before using it in team calls, read "Before you use it in a team" in the meet-capture README: tell the people in the call, and do not capture calls with anyone outside the company without their agreement.
+
+## profession settings
+
+`profession` reads `~/.claude/profession.json`:
+
+```json
+{
+  "reposDir": "/path/to/the/folder/that/holds/your/work/repos",
+  "masterListDir": "/path/to/the/folder/with/the/master/profession/list"
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `reposDir` | The folder that holds `foxden-survey-json`, `foxcom-forms` and the four backends with a profession mapper. |
+| `masterListDir` | Optional. The folder with the newest `FoxdenProfessionList` CSV from product, and for EO work `questionList/ClassQuestionMap.csv`. Without it the skill asks you for the profession's ISO class and routing. |
+
+`profession/reference/` holds the background the skill reads: how profession codes work, and how to walk a profession through a local stack.
+
+The skill edits files in up to six repos and commits only when asked. It never pushes or opens a pull request unless you ask in that message.
+
+## release-tests settings
+
+`release-tests` has nothing fixed about where the tests, the scripts and the reports live. It reads `~/.claude/release-tests.json`:
+
+```json
+{
+  "playwrightRepo": "/path/to/foxden-e2e-testing-playwright",
+  "playwrightBranch": "hester-dev",
+  "cypressRepo": "/path/to/foxden-e2e-testing",
+  "cypressBranch": "master",
+  "guidesDir": "/path/to/the/release-tests/clone",
+  "reportsDir": "/path/to/the/release-tests/clone",
+  "runLogDir": "~/.local/share/tnc-release-run"
+}
+```
+
+| Setting | Meaning |
+|---|---|
+| `playwrightRepo`, `playwrightBranch` | The Playwright e2e clone and the branch that has the release tests (`hester-dev` today). |
+| `cypressRepo`, `cypressBranch` | The Cypress e2e clone and branch, for the renewal scenarios. |
+| `guidesDir` | One folder per stream, each with its guide (`README.md`) and run script. |
+| `reportsDir` | Where reports are read and written, and where `results-docs.md` lists the results doc of each release. Same as `guidesDir` when left out. |
+| `runLogDir` | Where a run's logs and summary go. |
+
+When the tests move to another branch, or the guides and scripts move into another repo, change this file; the skill stays as it is.
+
+What you need before a first run, and the skill cannot give you:
+
+- Access to the guides and reports (today the private release-tests repo; ask its owner).
+- Both e2e repos cloned, with `.env` filled in for dev and stage.
+- A broker portal login, and a Stripe dashboard login for the US and the CA account. The skill asks you to sign in at the browser; it does not sign in for you.
+
+`/release-tests list` needs only `guidesDir` and `reportsDir`, so it is the safe first command.
