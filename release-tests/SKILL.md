@@ -101,8 +101,8 @@ Run only what was named. After the run ends, do **record** for it, then **result
 Write `<reportsDir>/<stream>/reports/<run date>-<env>-<release>.md`, one file per stream per run. Follow the newest report in that folder for shape:
 
 1. Title and a header paragraph: what ran, environment, database name, test repo branch and commit, start time in UTC.
-2. `## Summary`: one sentence with the totals, then a table of group, cases, passed.
-3. `## Run facts`: the numbers in **Run facts** below, as one table.
+2. `## Summary`: one sentence with the totals, then one table of group, cases, passed, duration, with a total row that also gives the run's start and end in UTC.
+3. `## Run facts`: the facts in **Run facts** below that the Summary table does not already hold.
 4. One section per group with a row per case: result and the ids needed to find it again (policy numbers, job keys, Mongo ids, Stripe ids, UTC times).
 5. Anything odd, even when it looks unrelated to the release, with what is known and what is not.
 6. For `installment`: the new policy and its renewal, marked as next release's back-compatibility pair.
@@ -111,22 +111,31 @@ Write `<reportsDir>/<stream>/reports/<run date>-<env>-<release>.md`, one file pe
 
 Every report carries these, so that one release can be compared with the next and the cost of a run is known. Take them from `summary.txt` and the logs in `runLogDir`, from the test output, and from the triage results; never from memory.
 
+**A number appears once.** Cases, passed and duration live in the Summary table and nowhere else. The Run facts table holds only what that table cannot.
+
+In the Summary table:
+
+| Column | What to write | Where it comes from |
+|---|---|---|
+| Cases, Passed | Per group and in total | The test runner's totals |
+| Duration | Per group, in minutes; in the total row, the time from the run's start to its end, with both times in UTC | The time stamps in `summary.txt` |
+
+In the Run facts table, one row each, and only rows that have something to say:
+
 | Fact | What to write | Where it comes from |
 |---|---|---|
-| Started, ended | Both in UTC | First and last line of `summary.txt` |
-| Time on the clock | Hours and minutes from start to end | Those two times |
-| Time running tests | The sum of the steps' own durations; less than the time on the clock when there were waits, logins or reruns | The time stamps of the steps in `summary.txt`, or the test runner's totals |
-| Cases | Total, passed, failed, skipped, not run | The test runner's totals |
-| Reruns | How many cases were run more than once, and why (the triage class of each) | The log and the triage results |
-| Failures by class | A count for each class used: environment, test setup, test code, product bug, expected behaviour, not caused by our change, unknown | The triage results |
+| Failed, skipped, not run | Each with its count and its reason. Leave the row out when all three are zero. | The test runner's totals |
+| Reruns | How many cases were run more than once, and the triage class of each | The log and the triage results |
+| Failures by class | A count for each class that occurred | The triage results |
+| Waiting | Time the run stood still for a login, a manual step or a rerun: the run's duration minus the sum of the groups' durations, when the groups ran one after another | `summary.txt` |
 | Slowest cases | The three slowest, with their times | The test runner's per-test times |
-| Steps done by a person | Each login or manual step, and how long the run waited for it when that is known | The log and the session |
+| Steps done by a person | Each login or manual step | The log and the session |
 | Left on the environment | How many policies, renewals, cancellations and Stripe customers this run created | The report's own case rows |
-| Against the last run | Time on the clock and passed count of the previous report of this stream, and the difference | The previous file in `<reportsDir>/<stream>/reports/` |
+| Against the last run | The previous report's duration and passed count, and the difference | The previous file in `<reportsDir>/<stream>/reports/` |
 
-- A fact that was not measured is written "not measured", with the reason. Never an estimate without the word "about" and its basis.
+- A fact that was not measured is written "not recorded", once, in one sentence under the table that lists all of them. Never a row per missing fact, and never an estimate without the word "about" and its basis.
 - For `tnc` and `load` add the signing job times: median, 95th percentile and slowest, in seconds, and how many jobs.
-- A rerun that passed counts as passed in Cases and is still counted under Reruns.
+- A rerun that passed counts as passed in the Summary table and is still counted under Reruns.
 
 Rules:
 
@@ -138,7 +147,7 @@ Rules:
 
 One Claude Doc per release and environment, for the team: every release test done on this release, all streams in one doc, and what the result was. It is not one doc per stream. It is written after every run, once **record** is done, and `/release-tests doc` writes or updates it from the reports without running anything.
 
-The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: test results for release 6.13.0](https://claude.ai/artifact/SS1SXjcdMNgeoGtv39kQCG). Read it once before writing a new one. That doc is built around T&C signing, because that was the release's main change; a new doc gives every stream the same weight and is titled for the release, not for one stream.
+The model for the shape and the tone is the 6.13.0 doc: [Release 6.13.0 on stage: test results](https://claude.ai/artifact/SS1SXjcdMNgeoGtv39kQCG). Read it once before writing a new one. It has every part asked for below: the summary by stream, the run facts (with "not recorded" where that release did not measure something), one section per stream, the nightly check, the other checks for the release, and where the details are. T&C signing takes more room in it than in a usual release, because event-driven signing was that release's main change.
 
 **One doc per release, updated, never a second one.**
 
@@ -149,7 +158,7 @@ The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: t
 **Shape.**
 
 - Title: `Release <version> on <env>: test results`. Under it, the date of the run and the author.
-- `## Summary`: first, one sentence with the answer: how many cases, how many passed, which release, which environment, which day. Then one table: stream, cases, passed, with a row for every stream the release needs (also the ones not run yet, marked so) and a total. Then a `### Run facts` table for the whole release: started and ended (first stream's start to last stream's end), time on the clock per stream and in all, cases and reruns in all, failures by class, steps done by a person, and what the runs left on the environment. Then at most four bullets for what the table cannot say (documents compared, jobs counted, a known difference). Then, in one sentence each, anything skipped or not run and why.
+- `## Summary`: first, one sentence with the answer: how many cases, how many passed, which release, which environment, which day. Then one table, the only place for these numbers: stream, cases, passed, started, ended, duration, with a row for every stream the release needs (also the ones not run yet, marked so) and a total row whose duration is the time from the first start to the last end. Under it, one or two sentences: whether the streams ran side by side (then the total is not the sum of the rows), and which facts were not recorded. Reruns, failures by class, steps done by a person and what the runs left on the environment go there only when they have something to say. Then at most four bullets for what the table cannot say (documents compared, jobs counted, a known difference). Then, in one sentence each, anything skipped or not run and why.
 - One `##` section per stream that ran, in the order `tnc`, `erp`, `renewal`, `installment`, `load`, `nightly`. Each starts with one sentence that gives its result, then a table with a row per case (case, what it checks, result), then what was not run and why.
 - A fix that the release claims (a ticket): say in the section what was checked for it and what could only be covered by unit tests.
 - A failure or an odd result gets its own short `###` section: what was seen, the class from `triage`, what is known, what is not, who has to act.
@@ -159,7 +168,7 @@ The model for the shape and the tone is the 6.13.0 doc: [T&C signing on stage: t
 **Writing.** The readers are developers, QA and the product manager; many read it in a second language.
 
 - Lead each section with the result. Plain words, short sentences, one fact per sentence.
-- The run facts are for planning: say in one sentence what they mean for the next release (for example "a full run needs about 5 hours and two logins"), and nothing more.
+- A number is written once. The stream sections do not repeat the counts and times of the Summary table; they give the cases.
 - Policy numbers and ticket keys where a reader may want to look one up. Job keys, Mongo ids, Stripe ids and UTC timestamps stay in the reports; the doc says the reports hold them.
 - Say what was not checked as plainly as what was. "Passed" means it ran and was observed to pass.
 - No test-code failures that were fixed and rerun, and no differences the release did not cause, except as one line under "known differences" when a reader would otherwise ask.
