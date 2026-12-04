@@ -21,9 +21,9 @@ Nothing about where the tests, scripts and reports live is fixed in this skill. 
 ```json
 {
   "playwrightRepo": "/path/to/foxden-e2e-testing-playwright",
-  "playwrightBranch": "hester-dev",
+  "playwrightBranch": "<branch that has the release tests>",
   "cypressRepo": "/path/to/foxden-e2e-testing",
-  "cypressBranch": "master",
+  "cypressBranch": "<branch that has the renewal scenarios>",
   "guidesDir": "/path/to/the/release-tests/clone",
   "reportsDir": "/path/to/the/release-tests/clone",
   "runLogDir": "~/.local/share/tnc-release-run"
@@ -33,16 +33,16 @@ Nothing about where the tests, scripts and reports live is fixed in this skill. 
 | Setting | What it is | When it is left out |
 |---|---|---|
 | `playwrightRepo` | The clone of the Playwright e2e repo that has the release tests. | `<reposDir>/foxden-e2e-testing-playwright` |
-| `playwrightBranch` | The branch of it that has the release tests. | `hester-dev` |
+| `playwrightBranch` | The branch of it that has the release tests. | ask the user; never assume a branch |
 | `cypressRepo` | The clone of the Cypress e2e repo (renewal scenarios). | `<reposDir>/foxden-e2e-testing` |
-| `cypressBranch` | The branch of it to run. | the repo's default branch |
+| `cypressBranch` | The branch of it that has the renewal scenarios. | ask the user; never assume a branch |
 | `guidesDir` | The folder with one sub-folder per stream, each holding its `README.md` and its run script (`<stream>/run.sh`). | `releaseTestsDir` |
 | `reportsDir` | Where reports are read and written: `<reportsDir>/<stream>/reports/`. Also holds `results-docs.md`. | `guidesDir` |
 | `runLogDir` | Where a run's logs and `summary.txt` go. | `~/.local/share/tnc-release-run` |
 
 Older settings files have `reposDir` and `releaseTestsDir` only; they still work through the defaults above.
 
-Today the guides, scripts and reports are in one repo, [HesterGong/release-tests](https://github.com/HesterGong/release-tests) (private: its owner gives access), and the Playwright tests are on branch `hester-dev`. When the tests move to the branch the team runs, or the guides and scripts move into the e2e repo, only this file changes.
+The guides, scripts and reports can be one repo or several, and the tests can be on any branch: each person's file says where theirs are. When the tests move to the branch the team runs, or the guides and scripts move into the e2e repo, only this file changes.
 
 - A folder that a setting names does not exist: say which one and stop. Do not clone a private repo with someone else's access, and do not fall back to another folder.
 - The run scripts find the Playwright repo at `$HOME/Desktop/repos/foxden-e2e-testing-playwright` unless `E2E_REPO` is set: always start them with `E2E_REPO=<playwrightRepo>`.

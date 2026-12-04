@@ -143,9 +143,9 @@ The skill edits files in up to six repos and commits only when asked. It never p
 ```json
 {
   "playwrightRepo": "/path/to/foxden-e2e-testing-playwright",
-  "playwrightBranch": "hester-dev",
+  "playwrightBranch": "<branch that has the release tests>",
   "cypressRepo": "/path/to/foxden-e2e-testing",
-  "cypressBranch": "master",
+  "cypressBranch": "<branch that has the renewal scenarios>",
   "guidesDir": "/path/to/the/release-tests/clone",
   "reportsDir": "/path/to/the/release-tests/clone",
   "runLogDir": "~/.local/share/tnc-release-run"
@@ -154,7 +154,7 @@ The skill edits files in up to six repos and commits only when asked. It never p
 
 | Setting | Meaning |
 |---|---|
-| `playwrightRepo`, `playwrightBranch` | The Playwright e2e clone and the branch that has the release tests (`hester-dev` today). |
+| `playwrightRepo`, `playwrightBranch` | The Playwright e2e clone and the branch that has the release tests. |
 | `cypressRepo`, `cypressBranch` | The Cypress e2e clone and branch, for the renewal scenarios. |
 | `guidesDir` | One folder per stream, each with its guide (`README.md`) and run script. |
 | `reportsDir` | Where reports are read and written, and where `results-docs.md` lists the results doc of each release. Same as `guidesDir` when left out. |
@@ -164,7 +164,7 @@ When the tests move to another branch, or the guides and scripts move into anoth
 
 What you need before a first run, and the skill cannot give you:
 
-- Access to the guides and reports (today the private release-tests repo; ask its owner).
+- Access to the guides and reports, and to the branches that hold the tests. Ask the team where they are today.
 - Both e2e repos cloned, with `.env` filled in for dev and stage.
 - A broker portal login, and a Stripe dashboard login for the US and the CA account. The skill asks you to sign in at the browser; it does not sign in for you.
 
