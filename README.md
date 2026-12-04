@@ -70,12 +70,14 @@ What it needs:
 |---|---|
 | `reposDir` | The folder whose sub-folders are the service and e2e repos. The skill reads the failing resolver or handler from them. |
 | `releaseTestsDir` | Optional. The local clone of the release-tests repo. Leave it out when you do not run the release tests. |
+| `e2eRepo` | Optional. The e2e repo whose `.env` has the dev and stage database settings. Default: `foxden-e2e-testing-playwright` under `reposDir`. |
+| `mongoEnv` | Optional. The names of the database variables in that `.env`, when yours differ from `MONGO_URL` / `MONGO_DB` (dev) and `STAGE_MONGO_URL` / `STAGE_MONGO_DB` (stage). |
 
 On the first `/triage` without the file, the skill asks for `reposDir` and writes it.
 
 What it needs:
 
-- The e2e repos cloned under `reposDir`, with their `.env` filled in for dev or stage: the skill reads Mongo through them.
+- An e2e repo with its packages installed and its `.env` filled in for dev or stage. The skill reads Mongo only through `triage/scripts/mongo-read.js`, which is in this repo: it is read-only, accepts `dev` or `stage` only, and never prints the connection settings.
 - The Atlassian connector, for a ticket named in the failure. Without it the skill carries on and says so.
 
 What it never does: read production (URLs, databases, or the AWS account that holds it), print a secret, push, merge or change a ticket. These rules are in the skill itself.

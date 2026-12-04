@@ -29,8 +29,26 @@ Read `~/.claude/triage.json` first:
 
 - `reposDir`: the folder whose sub-folders are the service and e2e repos (`foxcom-forms-backend`, `foxcom-payment-backend`, `foxden-e2e-testing-playwright` and so on).
 - `releaseTestsDir`: optional; the local clone of the release-tests repo. Leave it out when the user does not run the release tests.
+- `e2eRepo`: optional; the e2e repo whose `.env` has the dev and stage database settings. Left out: `<reposDir>/foxden-e2e-testing-playwright`.
+- `mongoEnv`: optional; the names of the variables in that `.env`, when they differ from the default: `{"dev": ["MONGO_URL", "MONGO_DB"], "stage": ["STAGE_MONGO_URL", "STAGE_MONGO_DB"]}`.
 
 If the file is missing, ask the user for `reposDir` in one message, write the file, and carry on. Never guess a folder.
+
+## Reading the database
+
+`scripts/mongo-read.js` in this folder is the one way to read Mongo for a triage. It is read-only, takes `dev` or `stage` and nothing else, loads the connection settings itself from the e2e repo's `.env`, and never prints them.
+
+```bash
+node scripts/mongo-read.js dev keys ActionLog
+node scripts/mongo-read.js dev count ActionLog '{"actionName":"completeApplication","startTime":{"$gte":{"$hoursAgo":24}}}'
+node scripts/mongo-read.js stage find AuditEvents '{"eventType":"Application_Completed"}' 3 '{"eventType":1,"timestamp":1}'
+```
+
+- `keys` prints the field names and types of the newest document: use it before a query on a collection you do not know.
+- In a filter, a time is `{"$hoursAgo": 24}` or `{"$date": "2026-12-04T10:00:00Z"}`, an id is `{"$oid": "..."}`.
+- When `node` is not found, `source ~/.nvm/nvm.sh` first (a known cause).
+- When the script says the `.env` or a variable is missing, tell the user which setting to add (`e2eRepo` or `mongoEnv`); do not look for the connection settings another way.
+- A question the script cannot answer (an aggregation, a join): write a script beside it in the same style, read-only, printing no connection settings. Do not use `mongosh` with the URL on the command line.
 
 ## 1. Match against known causes
 
@@ -59,7 +77,7 @@ Work from evidence, cheapest first:
 
 1. The failure's own artifacts: Playwright `test-results/**/error-context.md`, screenshots and trace; Cypress screenshots and video; the GraphQL request and response when logged.
 2. Which service answered. Find the resolver or handler for the failing operation under `reposDir` and read it; a frontend error boundary usually hides a backend error.
-3. The data. Read the dev or stage Mongo documents the code reads. Compare with a run that passed. To connect: a small node script that loads `<reposDir>/foxden-e2e-testing-playwright/.env` with `dotenv` and uses that repo's `mongodb` package; dev is `MONGO_URL` and `MONGO_DB`, stage is `STAGE_MONGO_URL` and `STAGE_MONGO_DB`. The script prints counts and documents, never the URL. Not `mongosh` with the URL on the command line.
+3. The data. Read the dev or stage Mongo documents the code reads, with `scripts/mongo-read.js` in this folder (see **Reading the database**). Compare with a run that passed.
 4. What changed: `git log` on the failing path in the service's repo, and the ticket if one is named (Jira through the Atlassian connector; without the connector, carry on and say so).
 5. Whether it reproduces: rerun once. A failure that passes on rerun is still reported, as intermittent, with what differed.
 
